@@ -2,9 +2,9 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 0. Bug: the data repo record lost (below; fixed, release 2.0.1 to prepare) · 1. Review text gaps (below, under "Review text gaps") · 2. Injection docs: threat model in the
+- **Up next:** 1. Review text gaps (below, under "Review text gaps") · 2. Injection docs: threat model in the
   README, plugin repo protection
-- **The user's, any time:** submit the current release (2.0.0) in the Anthropic portal (below, "Anthropic directory submission")
+- **The user's, any time:** submit the current release (2.0.1) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
@@ -19,8 +19,8 @@ check), so a bare `--data-repo` is what they can run. Fixed on `fix/data-repo-re
 names nothing (none, empty, an unfilled placeholder, or followed by another option) counts as none; the
 record is used and kept. `jeeves-check` (setup) never read the record, so an empty option still means
 `~/jeeves-data` there. Tests: `internal/lib/small_test.go`, and the "given once by --data-repo" case in
-`tests/run.sh`, each seen failing on the old code. To do: patch release 2.0.1; on this device the record
-is put back by the user (the classifier refused a write under `~/.claude`).
+`tests/run.sh`, each seen failing on the old code. On this device the record
+was put back by the user (done, 2026-12-01). Released in 2.0.1.
 
 ## 2.0 review (2026-11-21)
 
@@ -1427,6 +1427,10 @@ Suite 105 passed (2026-11-19).
   signed again, CI again. Tagged `v2.0.0` on c1c4976 by Claude (the user's word for this release), the tag's
   CI green on three OSes, marketplace pinned (be4ace9's merge); a scratch install of 1.4.2 updated to 2.0.0
   and `jeeves-verify` passes.
+- Release 2.0.1 (2026-12-01): the data repo record fix ("Bug: the data repo record lost" above) and, from
+  the release review, `jeeves-memories` run bare in the update skill (a dropped value took `list` as the
+  path). Checks: syntax, `claude plugin validate`, `build-go.sh --check`, `go test`, the suite (184
+  passed), REHEARSAL OK from `v2.0.0`; signed manifest; CI on the release branch.
 
 ## Review text gaps (found by the 2026-11-19 dry run; older text, not this phase's)
 
