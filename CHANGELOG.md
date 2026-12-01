@@ -2,6 +2,17 @@
 
 A new version reaches installed copies only when `version` in `.claude-plugin/plugin.json` changes.
 
+## 2.0.1 (2026-12-01)
+
+**Fix: Jeeves could stop syncing a device without saying why.**
+
+- A session could drop the data repo path from a Jeeves command, leaving a bare `--data-repo`. That erased
+  the device's record of its data repo, and from then on every session start said "Jeeves is not set up on
+  this machine" and nothing was snapshotted. A `--data-repo` with no path now leaves the record as it is.
+  If you saw that message on a device that was set up, run `/jeeves:setup` there once (or write the data
+  repo's path into `~/.claude/jeeves/data-repo`).
+- `/jeeves:update`'s memory review no longer fails with a usage message when the same thing happens.
+
 ## 2.0.0 (2026-11-21)
 
 **Jeeves rewritten as one compiled program, with background updates, built-in encryption and a security
