@@ -32,30 +32,26 @@ type Problem struct{ Msg string }
 func (p *Problem) Error() string { return p.Msg }
 
 // DataRepoArg reads `--data-repo <path>` as a command's first two arguments: the same as JEEVES_DATA, and
-// recorded. An empty path (the plugin option left empty) means what it does without one, except that the
-// record is not read and is removed. A placeholder left unfilled (${user_config.data_repo}, from a plugin
-// loaded from a folder, which gets no options) counts as no --data-repo at all. Returns the arguments left.
+// recorded. A value that names nothing counts as no --data-repo at all, so the record is used and kept: an
+// empty one (the plugin option left empty), a placeholder left unfilled (${user_config.data_repo}, from a
+// plugin loaded from a folder, which gets no options), or none (the option last, or followed by another
+// option: a session that dropped the unfilled placeholder from the command; such sessions once removed
+// the record, and every later snapshot found no data repo). Returns the arguments left.
 type DataRepoArg struct {
 	JeevesData string // JEEVES_DATA after the option
-	Given      bool   // --data-repo was given with a real value (empty included)
+	Given      bool   // --data-repo was given with a path
 }
 
 func ParseDataRepoArg(args []string) (DataRepoArg, []string) {
 	a := DataRepoArg{JeevesData: NativePath(os.Getenv("JEEVES_DATA"))}
 	if len(args) > 0 && args[0] == "--data-repo" {
-		// The option alone counts as given and empty, as lib.sh reads its missing value.
-		v := ""
-		if len(args) > 1 {
-			v = args[1]
+		if len(args) < 2 || strings.HasPrefix(args[1], "-") {
+			return a, args[1:]
 		}
-		if !strings.HasPrefix(v, "${user_config.") {
+		if v := args[1]; v != "" && !strings.HasPrefix(v, "${user_config.") {
 			a.JeevesData, a.Given = NativePath(v), true
 		}
-		if len(args) > 1 {
-			args = args[2:]
-		} else {
-			args = args[1:]
-		}
+		args = args[2:]
 	}
 	return a, args
 }
@@ -72,11 +68,7 @@ func FindDataRepo(e Env, a DataRepoArg, stderr io.Writer) (*Repo, error) {
 	candidate := e.ExpandPath(firstSet(a.JeevesData, option))
 	told := false
 	if a.Given {
-		if a.JeevesData != "" {
-			told = true
-		} else {
-			os.Remove(e.pointerFile())
-		}
+		told = true
 	} else if a.JeevesData == "" && option != "" {
 		told = true
 	}

@@ -377,7 +377,7 @@ t_data_repo_is_remembered_for_bare_commands() {
   (cd "$SCRATCH" && CLAUDE_PLUGIN_OPTION_DATA_REPO=$W/other snap --hook >/dev/null)
   check "the session-start hook records the plugin option's data repo" [ "$(cat "$W/claude/jeeves/data-repo")" = "$W/other" ]
   out=$(cd "$SCRATCH" && HOME=$W "$SRC/bin/jeeves-status" --data-repo "")
-  check "an empty --data-repo means the default" grep -q "no data repo at $W/jeeves-data" <<< "$out"
+  check "an empty --data-repo uses the record" grep -q "^datarepo	$W/other\$" <<< "$out"
   rm -rf "${W:?}/other"
   out=$(cd "$SCRATCH" && "$SRC/bin/jeeves-status")
   check "a recorded data repo that is gone points to /jeeves:setup" grep -q "/jeeves:setup" <<< "$out"
@@ -386,7 +386,9 @@ t_data_repo_is_remembered_for_bare_commands() {
   (cd "$SCRATCH" && JEEVES_DATA=$W/elsewhere "$SRC/bin/jeeves-status" >/dev/null 2>&1)
   check "a JEEVES_DATA set for one command is not recorded" [ "$(cat "$W/claude/jeeves/data-repo")" = "$R" ]
   (cd "$SCRATCH" && HOME=$W "$SRC/bin/jeeves-status" --data-repo "" >/dev/null 2>&1)
-  check "an empty --data-repo removes the record, so bare commands find the same repo" [ ! -e "$W/claude/jeeves/data-repo" ]
+  check "an empty --data-repo keeps the record" [ "$(cat "$W/claude/jeeves/data-repo")" = "$R" ]
+  (cd "$SCRATCH" && HOME=$W "$SRC/bin/jeeves-status" --data-repo >/dev/null 2>&1)
+  check "so does a --data-repo whose value a session dropped" [ "$(cat "$W/claude/jeeves/data-repo")" = "$R" ]
   quiet_worker; rm -rf "${W:?}/claude/jeeves"; echo x > "$W/claude/jeeves"
   err=$(cd "$SCRATCH" && "$SRC/bin/jeeves-status" --data-repo "$R" 2>&1 >/dev/null)
   check "a record that cannot be written is reported" grep -q "could not record the data repo" <<< "$err"

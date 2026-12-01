@@ -1,6 +1,8 @@
 package lib
 
 import (
+	"io"
+	"os"
 	"strings"
 	"testing"
 )
@@ -55,6 +57,47 @@ func TestRiskKindsFlagWhatTheyShould(t *testing.T) {
 		got := len(RiskFlags([]Flag{{Where: "w", Text: line}})) > 0
 		if got != want {
 			t.Errorf("%q flagged = %v, want %v", line, got, want)
+		}
+	}
+}
+
+func TestADataRepoArgThatNamesNothingCountsAsNone(t *testing.T) {
+	t.Setenv("JEEVES_DATA", "")
+	for _, c := range []struct {
+		args  []string
+		given bool
+		left  int
+	}{
+		{[]string{"--data-repo", "/d"}, true, 0},
+		{[]string{"--data-repo", "/d", "x"}, true, 1},
+		{[]string{"--data-repo"}, false, 0},
+		{[]string{"--data-repo", ""}, false, 0},
+		{[]string{"--data-repo", "${user_config.data_repo}"}, false, 0},
+		{[]string{"--data-repo", "--short"}, false, 1},
+		{[]string{"x"}, false, 1},
+	} {
+		a, left := ParseDataRepoArg(c.args)
+		if a.Given != c.given || len(left) != c.left {
+			t.Errorf("%q: given %v with %d left, want %v with %d", c.args, a.Given, len(left), c.given, c.left)
+		}
+	}
+}
+
+func TestFindDataRepoKeepsTheRecordWhenTheArgNamesNothing(t *testing.T) {
+	t.Setenv("JEEVES_DATA", "")
+	t.Setenv("CLAUDE_PLUGIN_OPTION_DATA_REPO", "")
+	e := Env{ClaudeHome: t.TempDir(), Home: t.TempDir(), Host: "h"}
+	if err := os.MkdirAll(e.ClaudeHome+"/jeeves", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(e.pointerFile(), []byte("/nowhere\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"--data-repo"}, {"--data-repo", ""}} {
+		a, _ := ParseDataRepoArg(args)
+		FindDataRepo(e, a, io.Discard)
+		if _, err := os.Stat(e.pointerFile()); err != nil {
+			t.Fatalf("%q removed the record", args)
 		}
 	}
 }
