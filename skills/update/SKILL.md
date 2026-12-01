@@ -166,7 +166,7 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    and checks that took work to find. Leave out what those files already say, one-off details of the task,
    and what the code or git history records.
 
-   Then the **memories**: `jeeves-memories --data-repo "${user_config.data_repo}" list` prints the memory
+   Then the **memories**: `jeeves-memories list` prints the memory
    files no device has reviewed yet (or changed since): `<hash> <source> <project> <file>`, tab-separated,
    this machine's own first, then other devices' backups (as of the data repo's last pull). Read each file.
    Look for the same kinds of knowledge, and especially for what several memories, projects or devices

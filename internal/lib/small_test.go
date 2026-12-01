@@ -70,6 +70,7 @@ func TestADataRepoArgThatNamesNothingCountsAsNone(t *testing.T) {
 	}{
 		{[]string{"--data-repo", "/d"}, true, 0},
 		{[]string{"--data-repo", "/d", "x"}, true, 1},
+		{[]string{"--data-repo", "/d", "--x"}, true, 1},
 		{[]string{"--data-repo"}, false, 0},
 		{[]string{"--data-repo", ""}, false, 0},
 		{[]string{"--data-repo", "${user_config.data_repo}"}, false, 0},
