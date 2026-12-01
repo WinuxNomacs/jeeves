@@ -2,12 +2,25 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Review text gaps (below, under "Review text gaps") · 2. Injection docs: threat model in the
+- **Up next:** 0. Bug: the data repo record lost (below; fixed, release 2.0.1 to prepare) · 1. Review text gaps (below, under "Review text gaps") · 2. Injection docs: threat model in the
   README, plugin repo protection
 - **The user's, any time:** submit the current release (2.0.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
+
+## Bug: the data repo record lost (found 2026-12-01)
+
+At session start the hook said Jeeves was not set up on this device, though the data repo existed: the
+record `~/.claude/jeeves/data-repo` was gone, and no snapshot had run for 9 days. `ParseDataRepoArg` took a
+bare `--data-repo` (and `--data-repo ""`) as "given and empty", and `FindDataRepo` then removed the record.
+Sessions on an inline-loaded checkout drop the unfilled `${user_config.data_repo}` (Claude Code's safety
+check), so a bare `--data-repo` is what they can run. Fixed on `fix/data-repo-record`: a `--data-repo` that
+names nothing (none, empty, an unfilled placeholder, or followed by another option) counts as none; the
+record is used and kept. `jeeves-check` (setup) never read the record, so an empty option still means
+`~/jeeves-data` there. Tests: `internal/lib/small_test.go`, and the "given once by --data-repo" case in
+`tests/run.sh`, each seen failing on the old code. To do: patch release 2.0.1; on this device the record
+is put back by the user (the classifier refused a write under `~/.claude`).
 
 ## 2.0 review (2026-11-21)
 

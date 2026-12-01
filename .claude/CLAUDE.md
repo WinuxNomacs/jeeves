@@ -116,7 +116,9 @@ code that runs, and the release check would warn at every session start.
   gets no plugin options: skills pass the literal `${user_config.data_repo}`, which the scripts ignore in
   favour of the recorded data repo (checked headless, 2026-11-19). Such a session, running a skill step that
   passes it, drops the `--data-repo "${user_config.data_repo}"` argument: the unfilled literal in a Bash
-  command trips Claude Code's safety check, which denies the command (2026-11-20). After first adding the env, start a new
+  command trips Claude Code's safety check, which denies the command (2026-11-20). A session that dropped
+  only the value ran a bare `--data-repo`, which until 2.0.1 removed the record: this device then went 9
+  days without a snapshot (found 2026-12-01); a `--data-repo` that names nothing now counts as none. After first adding the env, start a new
   session: when `/reload-plugins` swapped the installed copy for the inline one, the VS Code panel's command
   menu showed no Jeeves commands, while a fresh session listed them all (2026-11-19).
 - Work on a branch, a release branch included, in a `git worktree`, and keep the checkout a development setup
