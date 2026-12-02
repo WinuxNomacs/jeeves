@@ -155,7 +155,9 @@ func (x *run) status() int {
 	state := "off"
 	if x.r.Encrypted() || x.r.EncryptedAt("origin/main") {
 		state = "locked"
-		if x.r.Unlocked() {
+		// Unlocked only with the key at hand: a marker whose key left the store (a reset keychain, a
+		// keyring that stays locked) would leave every command saying "locked" and no step offering Unlock.
+		if x.r.Unlocked() && x.e.LoadKey(x.r) {
 			state = "unlocked"
 		}
 	}

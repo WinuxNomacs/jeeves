@@ -58,6 +58,17 @@ func ParseDataRepoArg(args []string) (DataRepoArg, []string) {
 
 func (e Env) pointerFile() string { return e.ClaudeHome + "/jeeves/data-repo" }
 
+// setUpBefore: files only setup, /jeeves:autoupdate or a development setup write are here, so Jeeves ran on
+// this device before (unlike the queue folder, which any command makes).
+func (e Env) setUpBefore() bool {
+	for _, f := range []string{"allowed_signers", "auto.conf", "dev-checkouts"} {
+		if fi, err := os.Stat(e.ClaudeHome + "/jeeves/" + f); err == nil && fi.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
 // FindDataRepo finds the data repo as lib.sh's find_data_repo does. Order: JEEVES_DATA (or --data-repo),
 // then the plugin option (CLAUDE_PLUGIN_OPTION_DATA_REPO), then the path this device last used (the
 // record), then the git repo around the current folder if it is a data repo, then ~/jeeves-data.
@@ -86,6 +97,9 @@ func FindDataRepo(e Env, a DataRepoArg, stderr io.Writer) (*Repo, error) {
 	if candidate == "" {
 		candidate = e.Home + "/" + DefaultDataRepoName
 		if _, err := os.Stat(candidate + "/.git"); err != nil { // [ -e ]: a broken link counts as none
+			if e.setUpBefore() {
+				return nil, &Problem{fmt.Sprintf("Jeeves was set up on this device, but its data repo is no longer recorded and none is at %s, so nothing is synced: run /jeeves:setup to point it at the data repo again", ShellPath(candidate))}
+			}
 			return nil, &Problem{fmt.Sprintf("Jeeves is not set up on this machine yet (no data repo at %s, the default): run /jeeves:setup", ShellPath(candidate))}
 		}
 	}

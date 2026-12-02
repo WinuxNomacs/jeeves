@@ -117,7 +117,7 @@ ask the user to compare it with the README's (`https://github.com/WinuxNomacs/je
 then go on. If it says the key differs from the one trusted, stop and show its message. Otherwise (verified, a
 development checkout, or a version without a release key) go on without mentioning it. Note the session's project first: `git rev-parse --show-toplevel` in the session's working folder (outside
 a git repo there is no project part). Then `jeeves-status --data-repo "${user_config.data_repo}"`. If the
-device is locked, stop and point the user to `/jeeves:encryption`; if it says Jeeves is not set up on this machine yet or it is not a git
+device is locked, stop and point the user to `/jeeves:encryption`; if it says Jeeves is not set up on this machine yet (or that its data repo is no longer recorded) or it is not a git
 repository, point them to `/jeeves:setup`. From here on, run the `jeeves-` scripts bare and git in the data
 repo as `jeeves-git <arguments>`; never `cd` into the data repo or set `JEEVES_DATA` before a command (a
 permission rule does not match past either). Paths such as `home/CLAUDE.md` are under the folder on the

@@ -357,6 +357,8 @@ t_a_project_with_a_home_folder_is_not_taken_for_the_data_repo() {
   check "the project gets no commit" [ "$(git -C "$P" rev-list --count HEAD)" = "$n" ]
   check "and keeps its files" [ -f "$P/home/settings.json" ] && [ -z "$(git -C "$P" status --porcelain)" ]
   check "says Jeeves is not set up" grep -q "not set up on this machine" <<< "$out"
+  mkdir -p "$CLAUDE_HOME/jeeves" && echo "enabled=no" > "$CLAUDE_HOME/jeeves/auto.conf"
+  check "on a device set up before, says syncing stopped" grep -q "was set up on this device, but its data repo is no longer recorded.*nothing is synced" <<< "$(cd "$P" && snap --hook)"
 }
 
 t_data_repo_is_remembered_for_bare_commands() {
@@ -1441,6 +1443,26 @@ t_a_missing_projects_folder_keeps_the_memory_backup() {
   check "an existing but empty projects folder is taken: the backup follows" [ ! -e "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
 }
 
+t_a_branch_left_by_an_unfinished_run_can_be_set_aside() {
+  snap >/dev/null
+  git -C "$R" switch -q -c pref/half-done; echo "- half a rule" >> "$R/home/CLAUDE.md"
+  git -C "$R" -c core.autocrlf=false commit -qam "pref: half a rule"
+  echo "rules v2" > "$W/claude/CLAUDE.md"
+  check "the snapshot points to /jeeves:update" grep -q "not main (an unfinished change?).*run /jeeves:update" <<< "$(snap)"
+  echo x >> "$R/home/CLAUDE.md"
+  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  check "--leave refuses uncommitted changes" bash -c '[ $1 = 1 ] && grep -q "has uncommitted changes on pref/half-done" <<< "$2"' _ $rc "$out"
+  git -C "$R" -c core.autocrlf=false checkout -q -- home/CLAUDE.md
+  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  check "--leave goes back to main" bash -c '[ $1 = 0 ] && [ "$(git -C "$2" branch --show-current)" = main ]' _ $rc "$R"
+  check "and keeps the branch with its commit" bash -c 'git -C "$1" log -1 --format=%s pref/half-done | grep -q "half a rule"' _ "$R"
+  check "and says how to merge it later" grep -q "jeeves-merge pref/half-done" <<< "$out"
+  check "snapshots go on" grep -q "committed CLAUDE.md" <<< "$(snap)"
+  git -C "$R" switch -q -c topic
+  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  check "--leave refuses a branch Jeeves did not make" bash -c '[ $1 = 1 ] && grep -q "not a branch Jeeves makes" <<< "$2"' _ $rc "$out"
+}
+
 t_automatic_cleanup_runs_only_when_due_and_configured() {
   old_history
   check "without cleanup settings in jeeves.conf: nothing" [ -z "$(snap --hook)" ]
@@ -1883,6 +1905,10 @@ t_a_key_missing_from_the_store_stops_the_pull_and_says_so() {
   before=$(git -C "$W/repoB" rev-parse HEAD)
   check "says the key is not in the store" grep -q "not in this device's key store" <<< "$(as_b snap)"
   check "main did not move" [ "$(git -C "$W/repoB" rev-parse HEAD)" = "$before" ]
+  check "status says locked, so /jeeves:encryption offers Unlock" grep -q "^encryption	locked" <<< "$(as_b encrypt status)"
+  as_b encrypt unlock >/dev/null
+  check "unlocking puts the key back" grep -q "^encryption	unlocked" <<< "$(as_b encrypt status)"
+  check "and the pull goes on" bash -c '! grep -q "not in this device" <<< "$1"' _ "$(as_b snap)"
 }
 
 t_a_failing_encryption_never_commits_plain_text() {
@@ -2009,6 +2035,22 @@ t_scan_refuses_plain_text_in_an_earlier_outgoing_commit() {
   out=$("$SRC/bin/jeeves-scan"); rc=$?
   check "names the file and commit" grep -q "not encrypted: home/agents/p.md (commit $c)" <<< "$out"
   check "exit 1" [ $rc = 1 ]
+}
+
+t_a_plain_file_in_an_encrypted_repo_is_folded_encrypted_not_accepted() {
+  crypt_env; snap >/dev/null; encrypt on >/dev/null; git -C "$R" push -q origin main 2>/dev/null
+  echo plain > "$R/home/agents/p.md"
+  stage_unfiltered home/agents/p.md; git -C "$R" commit -qm plain
+  # Git then sees the file as changed (its filter gives other bytes): committed again, it is stored encrypted.
+  "$SRC/bin/jeeves-commit" -m "agent p" -- home/agents/p.md >/dev/null
+  out=$("$SRC/bin/jeeves-push" 2>&1); rc=$?
+  check "the push refuses the plain copy in the earlier commit" bash -c '[ $1 = 1 ] && grep -q "not encrypted: home/agents/p.md" <<< "$2"' _ $rc "$out"
+  check "and names the fold, not --accept" bash -c 'grep -q "never pushed: fold the commits not yet pushed (jeeves-commit --fold)" <<< "$1" && ! grep -q -- "--accept" <<< "$1"' _ "$out"
+  "$SRC/bin/jeeves-commit" --fold -m "folded to encrypt a file" >/dev/null
+  check "after the fold it is stored encrypted" is_encrypted_blob "$R" HEAD:home/agents/p.md
+  check "the scan passes" "$SRC/bin/jeeves-scan" >/dev/null
+  check "the working tree is still plain" grep -qx plain "$R/home/agents/p.md"
+  check "and clean" [ -z "$(git -C "$R" status --porcelain)" ]
 }
 
 t_outgoing_checks_fail_closed_when_a_commit_cannot_be_read() {
@@ -3443,6 +3485,7 @@ run_test "another program's request is left to its worker" t_another_programs_re
 run_test "the queue refuses when full or unwritable, and clears old answers" t_the_queue_refuses_when_full_or_unwritable_and_clears_old_answers
 run_test "commit takes only the named shared files" t_commit_takes_only_the_named_shared_files
 run_test "merge takes a skill's branch into main and removes it" t_merge_takes_a_skill_branch_into_main_and_removes_it
+run_test "a branch left by an unfinished run can be set aside, and snapshots go on" t_a_branch_left_by_an_unfinished_run_can_be_set_aside
 run_test "merge origin settles hosts/ by rule and stops on shared conflicts" t_merge_origin_settles_hosts_by_rule_and_stops_on_shared_conflicts
 run_test "revert undoes a commit and backs out of a conflict" t_revert_undoes_a_commit_and_backs_out_of_a_conflict
 run_test "push runs the checks first and never forces" t_push_runs_the_checks_first_and_never_forces
@@ -3497,6 +3540,7 @@ if true; then
   run_test "scan refuses a file that would be pushed unencrypted" t_scan_refuses_a_file_that_would_be_pushed_unencrypted
   run_test "scan refuses plain text in an earlier outgoing commit, even when a later one removed it" t_scan_refuses_plain_text_in_an_earlier_outgoing_commit
   run_test "risk reads an encrypted data repo with the key" t_risk_reads_an_encrypted_data_repo_with_the_key
+  run_test "a plain file in an encrypted repo is folded encrypted, never accepted" t_a_plain_file_in_an_encrypted_repo_is_folded_encrypted_not_accepted
   run_test "the outgoing checks fail closed when a commit cannot be read" t_outgoing_checks_fail_closed_when_a_commit_cannot_be_read
   run_test "plain text that starts like age output is still encrypted" t_plain_text_that_starts_like_age_output_is_still_encrypted
   run_test "cleanup --all leaves one encrypted commit, and another device follows" t_cleanup_all_leaves_one_encrypted_commit_and_another_device_follows
