@@ -2,12 +2,51 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Review text gaps (below, under "Review text gaps") · 2. Injection docs: threat model in the
+- **Up next:** 1. Fixes from the 2026-12-02 review (below; branches A to D, A first) · 2. Review text gaps (below, under "Review text gaps") · 3. Injection docs: threat model in the
   README, plugin repo protection
 - **The user's, any time:** submit the current release (2.0.1) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
+
+## Fixes from the 2026-12-02 review (the user's request: data integrity and user experience)
+
+Three independent reviewers (sync core; unattended and security paths; skill flows against what commands
+print), each finding checked in the code. Agreed with the user (2026-12-02): one fix phase, branches in
+this order, each fix with a test seen failing on the old code; released as 2.0.2.
+
+- **A. Sync integrity** (`internal/snapshot`, `internal/lib`):
+  1. A cleaned history from another device reverts that device's changes: `pullOrigin` reads `lastOrigin`
+     before its fetch, and paths that fetch without switching (its own locked / key-missing / tree-problem
+     exits, unlock, a background push's fetch) leave the cleaned tip in `refs/remotes/origin/main`; the next
+     switch takes it as the old origin and sets every file's base to the other device's version, so the old
+     disk copy is committed back. Use `lastOrigin` only when it is an ancestor of `HEAD`; otherwise every
+     differing file becomes a conflict.
+  2. A snapshot killed between copy and commit leaves the copy uncommitted in `home/`; after a later edit
+     every snapshot and apply refuses ("uncommitted changes" / "run jeeves-snapshot"). A leftover `home/`
+     change that is this device's own uncommitted copy is undone (back to `HEAD`) and the disk loop runs.
+  3. A case-only rename of a shared folder (`skills/Deploy` to `skills/deploy`) commits a deletion that every
+     device applies; on macOS both names are refused after an edit. A deleted name whose case twin exists on
+     disk is not deleted; the message names the rename.
+  4. With `~/.claude/projects` missing, the memory backup `hosts/<host>/` is replaced with an empty one and
+     committed. Keep the backup as it is when no memory folder is found and one was backed up before.
+- **B. Background runs** (`internal/auto`): a push merges `origin/main` without the snapshot's
+  encrypted-and-locked checks; failures before the child (no temp folder, transcript unreadable, rules not
+  copied) set no backoff or notice, so a run starts after every reply; a child stopped at the deadline
+  retries the same extract hourly with no notice (also `--max-turns` exhausted, blamed on sign-in); any scan
+  failure is reported as "may be a secret" and the run takes back its own clean commit.
+- **C. Dead ends**: a lost key shows `unlocked` (marker only) while commands say locked, and the encryption
+  steps never offer Unlock; a data repo left on a `pref/`/`conf/`/`review/` branch stops every snapshot
+  with no next step and no command to abandon the branch; "not set up" on a device that ran Jeeves before
+  should say syncing stopped and how to fix it; a "not encrypted" finding can never be pushed but the
+  message offers `--accept`.
+- **D. Small messages**: the queue notice counts other projects' items; `jeeves-auto on` says "left off"
+  when it stays on; a crashed `/jeeves:update` hold pauses background runs up to 2 hours silently;
+  hand-offs to update from setup and encryption prompt per command; restore replaces `MEMORY.md` silently;
+  symlinked shared folders: warn that new files there are not synced (until Later 2).
+
+Not taken: deletions not held and "Leave it held" asked again (the user's decisions, 2026-11-19).
+Later 3 (a cleanup killed after moving `main`) is confirmed by this review and stays planned.
 
 ## Bug: the data repo record lost (found 2026-12-01)
 
