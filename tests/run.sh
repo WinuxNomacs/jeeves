@@ -1412,6 +1412,16 @@ t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next() {
   check "and still stops the snapshot" grep -q "has uncommitted changes" <<< "$out"
 }
 
+t_a_snapshot_journals_a_copy_before_making_it() {
+  snap >/dev/null
+  echo "rules v2" > "$W/claude/CLAUDE.md"
+  # What the journal holds while the copy runs: a kill from here on is taken back by the next snapshot.
+  fake_cp "claude/CLAUDE.md" "cat '$R/.git/jeeves/snapshot-copies' > '$W/journal-at-copy' 2>/dev/null"
+  with_fake_cp snap >/dev/null
+  check "the journal names the file before it is copied" grep -q "	CLAUDE.md$" "$W/journal-at-copy"
+  check "and is gone once committed" [ ! -e "$R/.git/jeeves/snapshot-copies" ]
+}
+
 t_a_case_only_rename_is_not_recorded_as_a_deletion() {
   mkdir -p "$W/claude/skills/Deploy"; echo "deploy steps" > "$W/claude/skills/Deploy/SKILL.md"
   snap >/dev/null
@@ -1436,11 +1446,15 @@ t_a_missing_projects_folder_keeps_the_memory_backup() {
   out=$(snap)
   check "the backup is kept" [ -f "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
   check "and its deletion is not committed" git -C "$R" cat-file -e HEAD:hosts/testhost/projects/-home-u-proj/memory/MEMORY.md
-  check "says why" grep -q "projects is gone, so this device's memories are not backed up" <<< "$out"
+  check "says why" grep -q "no memory folders are left in .*projects, so this device's memories are not backed up" <<< "$out"
   check "the shared files are still recorded" grep -q "rules v2" "$R/home/CLAUDE.md"
-  mkdir -p "$W/claude/projects"
+  # Claude Code makes the folder again for the next session's transcript: still no memory folder in it.
+  mkdir -p "$W/claude/projects/-home-u-proj"; echo '{}' > "$W/claude/projects/-home-u-proj/sess.jsonl"
   snap >/dev/null
-  check "an existing but empty projects folder is taken: the backup follows" [ ! -e "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+  check "a projects folder made again without memories keeps the backup" [ -f "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+  out=$(snap --allow-delete memories)
+  check "the user's --allow-delete memories empties it" [ ! -e "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+  check "and that is committed" bash -c '! git -C "$1" cat-file -e HEAD:hosts/testhost/projects/-home-u-proj/memory/MEMORY.md' _ "$R"
 }
 
 t_a_branch_left_by_an_unfinished_run_can_be_set_aside() {
@@ -2443,8 +2457,9 @@ t_a_hung_background_child_is_stopped_at_the_deadline() {
   check "the user is told it will try again" grep -q "ran over its 2-second limit and was stopped; it tries the same text again" <<< "$(autobin --session-start)"
   check "the same text is kept for next time" [ ! -e "$CLAUDE_HOME/jeeves/auto/sessions/sess1" ]
   rm -f "$CLAUDE_HOME/jeeves/auto/backoff"
+  add_turn "the session went on meanwhile"
   JEEVES_AUTO_DEADLINE_SECONDS=2 auto_run
-  check "a second time on the same text, it is skipped" [ -s "$CLAUDE_HOME/jeeves/auto/sessions/sess1" ]
+  check "a second time from the same place, though the session grew, it is skipped" [ -s "$CLAUDE_HOME/jeeves/auto/sessions/sess1" ]
   check "and the user is told" grep -q "twice on the same part of a session, so that part is skipped" <<< "$(autobin --session-start)"
 }
 
@@ -3464,7 +3479,8 @@ run_test "after another device cleans up, a file both changed is a conflict with
 run_test "after another device cleans up, a switch after an earlier fetch takes its change instead of committing the old copy back" t_other_device_switch_after_an_earlier_fetch_takes_its_change
 run_test "a snapshot killed between copying and committing is taken back by the next one, even after a later edit" t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next
 run_test "a folder renamed only in case is not recorded as a deletion, and says so" t_a_case_only_rename_is_not_recorded_as_a_deletion
-run_test "a missing ~/.claude/projects keeps the memory backup and says so" t_a_missing_projects_folder_keeps_the_memory_backup
+run_test "a snapshot journals a copy before making it" t_a_snapshot_journals_a_copy_before_making_it
+run_test "a ~/.claude/projects with no memory folders keeps the memory backup until the user empties it" t_a_missing_projects_folder_keeps_the_memory_backup
 run_test "a link to a folder under the shared folders is named when the snapshot runs by hand" t_a_linked_shared_folder_is_named_when_run_by_hand
 run_test "the automatic cleanup runs only when jeeves.conf turns it on and it is due" t_automatic_cleanup_runs_only_when_due_and_configured
 run_test "check reports a signed-in machine: git, gh, GitHub login, protocol, SSH key, data repo" t_check_reports_a_signed_in_machine

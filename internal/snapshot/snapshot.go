@@ -70,12 +70,12 @@ func parse(args []string, stderr io.Writer) (options, int) {
 			if i+1 < len(args) {
 				d = strings.TrimSuffix(args[i+1], "/")
 			}
-			ok := false
+			ok := d == "memories"
 			for _, t := range lib.TrackedDirs {
 				ok = ok || d == t
 			}
 			if !ok {
-				fmt.Fprintf(stderr, "snapshot: --allow-delete takes one of: %s\n", strings.Join(lib.TrackedDirs, " "))
+				fmt.Fprintf(stderr, "snapshot: --allow-delete takes one of: %s memories\n", strings.Join(lib.TrackedDirs, " "))
 				return o, 2
 			}
 			o.allowDelete[d] = true
@@ -116,6 +116,8 @@ func (s *run) say(f string, v ...any) { fmt.Fprintf(s.stdout, "jeeves snapshot: 
 //	jeeves snapshot --allow-delete <folder>
 //	                          record that agents/, commands/ or skills/ is gone from ~/.claude (a folder that
 //	                          vanishes whole is otherwise held back: it may be a moved folder or a dead link)
+//	jeeves snapshot --allow-delete memories
+//	                          back up a device with no memories left, emptying its backup in hosts/<host>/
 //	jeeves snapshot --replace-host
 //	                          back up into hosts/<host>/ even though another machine of that name wrote it
 func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
@@ -660,13 +662,19 @@ func (s *run) record() int {
 				}
 				deleted = append(deleted, p)
 			} else {
+				// Journaled before the copy (as the disk file read now), and again if what settled differs.
+				if !s.journal(p, d) {
+					s.say("could not write to %s (disk full?); nothing recorded", lib.ShellPath(s.r.CryptDir))
+					s.undo()
+					return 1
+				}
 				var rc int
 				h, rc = lib.CopySettled(disk, repo)
 				if rc == lib.Settling {
 					busy = append(busy, p)
 					continue
 				}
-				if rc != lib.Copied || !s.journal(p, h) {
+				if rc != lib.Copied || (h != d && !s.journal(p, h)) {
 					s.say("could not copy %s into the data repo (disk full?); nothing recorded", p)
 					s.undo()
 					return 1
@@ -857,15 +865,17 @@ func (s *run) backup() (clash bool, ok bool) {
 	if mine != "" && theirs != "" && theirs != mine && !s.o.replaceHost {
 		return true, true
 	}
-	// No ~/.claude/projects at all, on a device whose memories are backed up: most likely the folder moved
-	// or was emptied, and taking that would empty the backup. Keep it as it is and say so.
-	if _, err := os.Stat(e.ClaudeHome + "/projects"); os.IsNotExist(err) {
-		if ents, _ := os.ReadDir(hostDir + "/projects"); len(ents) > 0 {
-			s.say("%s/projects is gone, so this device's memories are not backed up; the backup in hosts/%s/ "+
-				"is kept as it is. To clear it, remove hosts/%s/projects in the data repo with /jeeves:update",
-				lib.ShellPath(e.ClaudeHome), e.Host, e.Host)
-			return false, true
-		}
+	dirs, _ := filepath.Glob(e.ClaudeHome + "/projects/*/memory")
+	sort.Strings(dirs)
+	// No memory folder left on a device whose memories are backed up: most likely ~/.claude/projects moved
+	// or was emptied (Claude Code makes it again for the next transcript, without memory folders), and taking
+	// that would empty the backup. Keep it as it is and say so, until the user confirms. Memories deleted one
+	// by one leave their folder, so they are taken.
+	if ents, _ := os.ReadDir(hostDir + "/projects"); len(ents) > 0 && !s.o.allowDelete["memories"] && !hasMemoryFolder(dirs) {
+		s.say("no memory folders are left in %s/projects, so this device's memories are not backed up; the backup in hosts/%s/ "+
+			"is kept as it is. If they were deleted on purpose, empty it with: jeeves-snapshot --allow-delete memories",
+			lib.ShellPath(e.ClaudeHome), e.Host)
+		return false, true
 	}
 	tmp := r.StateDir + "/host.sync-tmp"
 	good := os.RemoveAll(tmp) == nil && os.MkdirAll(tmp, 0o777) == nil
@@ -874,8 +884,6 @@ func (s *run) backup() (clash bool, ok bool) {
 			good = lib.CopyFile(hostDir+"/"+f, tmp+"/"+f) == nil
 		}
 	}
-	dirs, _ := filepath.Glob(e.ClaudeHome + "/projects/*/memory")
-	sort.Strings(dirs)
 	for _, dir := range dirs {
 		if !good {
 			break
@@ -907,6 +915,17 @@ func (s *run) backup() (clash bool, ok bool) {
 		return false, false
 	}
 	return false, true
+}
+
+// hasMemoryFolder: any of these is a project's memory folder (empty or not).
+func hasMemoryFolder(dirs []string) bool {
+	for _, dir := range dirs {
+		key := filepath.Base(filepath.Dir(dir))
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() && !strings.HasPrefix(key, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 // copyTree copies a folder's files and folders (cp -pR: modes and times kept). A link inside is not

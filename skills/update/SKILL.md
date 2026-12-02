@@ -340,6 +340,10 @@ not, go back to the step that applies. Notices the snapshot may print:
      (recommended when the folder may be on a drive or link that is not there), "Put them back"
      (`jeeves-apply --force <path>` for each), or "Delete them on every device"
      (`jeeves-snapshot --allow-delete <folder>`, only on a yes that names what is lost).
+   - `no memory folders are left in ...`: this device's memory backup is kept though no memory folder is on disk.
+     Ask the user (AskUserQuestion): "Keep the backup" (recommended: the folder may have moved), or "Empty it"
+     (`jeeves-snapshot --allow-delete memories`, only on a yes that names the memories lost from the backup;
+     they stay in the data repo's history).
    - `... (it holds conflict markers ...)` or `skipped <path> (the repo copy holds conflict markers ...)`: an
      unfinished merge. Show the user the passage and merge it as in step 3; only if they say the markers
      belong there, `jeeves-snapshot --force <path>` or `jeeves-apply --force <path>`.
