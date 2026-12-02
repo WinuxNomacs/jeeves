@@ -2,6 +2,45 @@
 
 A new version reaches installed copies only when `version` in `.claude-plugin/plugin.json` changes.
 
+## 2.0.2 (2026-12-02)
+
+**Fixes from a review for data integrity and dead ends.**
+
+Your data is safer when:
+- **Another device cleans up the history.** Your edits from before the cleanup are no longer committed back
+  over that device's newer changes. A file Jeeves can't place is reported as a conflict for
+  `/jeeves:update` to merge.
+- **A snapshot is interrupted** (a power cut, a timeout) between copying a file and committing it. The next
+  snapshot puts the copy back and carries on. It no longer stops every later snapshot with "uncommitted
+  changes".
+- **A folder is renamed only in case** (`skills/Deploy` to `skills/deploy`). Jeeves now refuses that rename
+  and says so. Before, it was recorded as a deletion that every other device would apply.
+- **`~/.claude/projects` moves or is emptied.** This device's memory backup is kept, not committed as empty.
+  If you deleted the memories on purpose, `jeeves-snapshot --allow-delete memories` empties it. Memories
+  deleted one by one are still backed up as before.
+
+Background updates now:
+- Pause for an hour and tell you why on every failure. Before, a failure before Claude Code started could
+  start a new run after every reply.
+- Skip a part of a session that ran over the time limit twice, and tell you.
+- Report a secrets check that couldn't run as exactly that, not as a possible secret.
+- Never merge another device's encryption into a device that is locked.
+
+Clearer next steps:
+- `jeeves-encrypt status` says "unlocked" only when the key really is in the key store, so with a lost key
+  `/jeeves:encryption` offers Unlock.
+- A data repo left on a branch by an unfinished `/jeeves:update` used to stop every snapshot with no way
+  out. It now says to run `/jeeves:update`, which offers to merge the branch or set it aside
+  (`jeeves-merge --leave`).
+- A device where Jeeves ran before, but lost its data repo record, says syncing stopped and how to fix it,
+  not "not set up yet".
+- A file stored unencrypted in an encrypted data repo names the way out: fold the commits, then push.
+- Session start splits queued background items between this project and other projects, and names a
+  `/jeeves:update` hold left for over an hour.
+- `jeeves-auto on` without Claude Code installed says background updates are on but can't run yet.
+- Links to folders under the shared folders are named: new files in them are not shared.
+- `/jeeves:restore` says which projects' `MEMORY.md` it replaces.
+
 ## 2.0.1 (2026-12-01)
 
 **Fix: Jeeves could stop syncing a device without saying why.**

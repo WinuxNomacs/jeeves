@@ -2,9 +2,9 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Release 2.0.2 (the review fixes, below) · 2. Review text gaps (below, under "Review text gaps") · 3. Injection docs: threat model in the
+- **Up next:** 1. Review text gaps (below, under "Review text gaps") · 2. Injection docs: threat model in the
   README, plugin repo protection
-- **The user's, any time:** submit the current release (2.0.1) in the Anthropic portal (below, "Anthropic directory submission")
+- **The user's, any time:** submit the current release (2.0.2) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
@@ -50,7 +50,9 @@ this order, each fix with a test seen failing on the old code; released as 2.0.2
 code before it; suite 193 passed. As built, where it differs from the list above:
 - A1 takes as last shared the newest `origin/main` in its reflog that `main` holds (all-conflict fallback
   when none); A2 journals each `home/` change in `.git/jeeves/snapshot-copies` and takes back only files
-  still as copied; A4 keeps the backup only when `~/.claude/projects` is missing altogether.
+  still as copied; A4 keeps the backup while no project memory folder is on disk (first only while `~/.claude/projects` was
+  missing; the 2.0.2 release review found Claude Code makes that folder again for the next transcript), and
+  `jeeves-snapshot --allow-delete memories` empties it on purpose.
 - B: max-turns could not be told apart without a captured sample of Claude Code's output, so its notice only
   names it as a possible cause; tests inject a scan failure with `JEEVES_TEST_SCAN_FAIL`.
 - C: `jeeves-merge --leave` (back to `main`, branch kept); a device counts as set up before when
@@ -1485,6 +1487,15 @@ Suite 105 passed (2026-11-19).
   passed), REHEARSAL OK from `v2.0.0`; signed manifest; CI on the release branch. Tagged `v2.0.1` on 21d43b9 by
   Claude (the user's word for this release), the tag's CI green on three OSes, marketplace pinned; a scratch
   install of the published plugin got 2.0.1 and `jeeves-verify` passes.
+- Release 2.0.2 (2026-12-02): the 2026-12-02 review fixes A to D ("Fixes from the 2026-12-02 review" above)
+  and, from the release review (an independent reviewer and my pass), `fix/release-review`: the memory
+  backup guard on memory folders, not on `~/.claude/projects` (it held for one snapshot only), and a way to
+  empty it the message names correctly; the deadline skip keyed on where the extract starts (its end moves
+  as the session grows); the snapshot journals a copy before making it. Dropped: the session-start hook's
+  project read from its folder rather than the hook input (Claude Code runs hooks in the session folder;
+  not reproduced). Checks: syntax, `claude plugin validate`, `build-go.sh --check`, `go test`, the suite
+  (194 passed, no skips), REHEARSAL OK from `v2.0.1`; Windows covered by CI's Windows job (the local Git Bash
+  run, about two hours, not run); signed manifest; CI on the release branch.
 
 ## Review text gaps (found by the 2026-11-19 dry run; older text, not this phase's)
 
