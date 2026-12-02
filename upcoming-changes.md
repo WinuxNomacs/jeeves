@@ -2,7 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Fixes from the 2026-12-02 review (below; branches A to D, A first) · 2. Review text gaps (below, under "Review text gaps") · 3. Injection docs: threat model in the
+- **Up next:** 1. Release 2.0.2 (the review fixes, below) · 2. Review text gaps (below, under "Review text gaps") · 3. Injection docs: threat model in the
   README, plugin repo protection
 - **The user's, any time:** submit the current release (2.0.1) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
@@ -44,6 +44,19 @@ this order, each fix with a test seen failing on the old code; released as 2.0.2
   when it stays on; a crashed `/jeeves:update` hold pauses background runs up to 2 hours silently;
   hand-offs to update from setup and encryption prompt per command; restore replaces `MEMORY.md` silently;
   symlinked shared folders: warn that new files there are not synced (until Later 2).
+
+**Done** (2026-12-02): A to D, each on its own `fix/` branch, merged into `main` (`fix/sync-integrity`,
+`fix/background-runs`, `fix/dead-ends`, `fix/small-messages`); each code fix has a test seen failing on the
+code before it; suite 193 passed. As built, where it differs from the list above:
+- A1 takes as last shared the newest `origin/main` in its reflog that `main` holds (all-conflict fallback
+  when none); A2 journals each `home/` change in `.git/jeeves/snapshot-copies` and takes back only files
+  still as copied; A4 keeps the backup only when `~/.claude/projects` is missing altogether.
+- B: max-turns could not be told apart without a captured sample of Claude Code's output, so its notice only
+  names it as a possible cause; tests inject a scan failure with `JEEVES_TEST_SCAN_FAIL`.
+- C: `jeeves-merge --leave` (back to `main`, branch kept); a device counts as set up before when
+  `allowed_signers`, `auto.conf` or `dev-checkouts` is in `~/.claude/jeeves/`; the fold re-runs the filter
+  in an encrypted repo (the stat-cached plain file could not be reproduced in a test: git re-hashes it).
+- D: a crashed hold cannot be detected (its PID is a finished shell's): named after an hour instead.
 
 Not taken: deletions not held and "Leave it held" asked again (the user's decisions, 2026-11-19).
 Later 3 (a cleanup killed after moving `main`) is confirmed by this review and stays planned.
