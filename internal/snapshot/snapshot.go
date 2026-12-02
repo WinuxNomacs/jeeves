@@ -853,6 +853,16 @@ func (s *run) backup() (clash bool, ok bool) {
 	if mine != "" && theirs != "" && theirs != mine && !s.o.replaceHost {
 		return true, true
 	}
+	// No ~/.claude/projects at all, on a device whose memories are backed up: most likely the folder moved
+	// or was emptied, and taking that would empty the backup. Keep it as it is and say so.
+	if _, err := os.Stat(e.ClaudeHome + "/projects"); os.IsNotExist(err) {
+		if ents, _ := os.ReadDir(hostDir + "/projects"); len(ents) > 0 {
+			s.say("%s/projects is gone, so this device's memories are not backed up; the backup in hosts/%s/ "+
+				"is kept as it is. To clear it, remove hosts/%s/projects in the data repo with /jeeves:update",
+				lib.ShellPath(e.ClaudeHome), e.Host, e.Host)
+			return false, true
+		}
+	}
 	tmp := r.StateDir + "/host.sync-tmp"
 	good := os.RemoveAll(tmp) == nil && os.MkdirAll(tmp, 0o777) == nil
 	for _, f := range oldHostFiles {

@@ -1425,6 +1425,22 @@ t_a_case_only_rename_is_not_recorded_as_a_deletion() {
   check "renamed back, all is in sync" [ -z "$(snap)" ]
 }
 
+t_a_missing_projects_folder_keeps_the_memory_backup() {
+  mkdir -p "$W/claude/projects/-home-u-proj/memory"; echo "fact" > "$W/claude/projects/-home-u-proj/memory/MEMORY.md"
+  snap >/dev/null
+  check "the memory is backed up" [ -f "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+  mv "$W/claude/projects" "$W/projects.moved"
+  echo "rules v2" > "$W/claude/CLAUDE.md"
+  out=$(snap)
+  check "the backup is kept" [ -f "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+  check "and its deletion is not committed" git -C "$R" cat-file -e HEAD:hosts/testhost/projects/-home-u-proj/memory/MEMORY.md
+  check "says why" grep -q "projects is gone, so this device's memories are not backed up" <<< "$out"
+  check "the shared files are still recorded" grep -q "rules v2" "$R/home/CLAUDE.md"
+  mkdir -p "$W/claude/projects"
+  snap >/dev/null
+  check "an existing but empty projects folder is taken: the backup follows" [ ! -e "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+}
+
 t_automatic_cleanup_runs_only_when_due_and_configured() {
   old_history
   check "without cleanup settings in jeeves.conf: nothing" [ -z "$(snap --hook)" ]
@@ -3347,6 +3363,7 @@ run_test "after another device cleans up, a file both changed is a conflict with
 run_test "after another device cleans up, a switch after an earlier fetch takes its change instead of committing the old copy back" t_other_device_switch_after_an_earlier_fetch_takes_its_change
 run_test "a snapshot killed between copying and committing is taken back by the next one, even after a later edit" t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next
 run_test "a folder renamed only in case is not recorded as a deletion, and says so" t_a_case_only_rename_is_not_recorded_as_a_deletion
+run_test "a missing ~/.claude/projects keeps the memory backup and says so" t_a_missing_projects_folder_keeps_the_memory_backup
 run_test "the automatic cleanup runs only when jeeves.conf turns it on and it is due" t_automatic_cleanup_runs_only_when_due_and_configured
 run_test "check reports a signed-in machine: git, gh, GitHub login, protocol, SSH key, data repo" t_check_reports_a_signed_in_machine
 run_test "check reports a missing gh, a signed-out gh, no SSH key and an unknown host key" t_check_reports_what_is_missing_or_failing
