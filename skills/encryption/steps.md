@@ -43,8 +43,8 @@ with a `cd` into it. Run `jeeves-encrypt status`, then go by the state and the r
 
 ## Turn on
 
-- Sync first: `jeeves-snapshot`, then `jeeves-status`. Anything out of sync, or `main` not `even`: follow
-  `/jeeves:update` (without its session review), then come back here.
+- Sync first: `jeeves-snapshot`, then `jeeves-status`. Anything out of sync, or `main` not `even`: invoke
+  the Skill tool with skill `jeeves:update` and no args (you start it, so it only syncs), then come back here.
 - Explain before asking: a passphrase lost on every device means the data on GitHub can never be read
   again (a device that is still unlocked can set a new one without the old one). Recommend generating it
   with a trusted password manager and keeping it there. They will type or paste it twice, at least 12
@@ -67,7 +67,8 @@ with a `cd` into it. Run `jeeves-encrypt status`, then go by the state and the r
   store. A wrong passphrase changes nothing: offer to try again. A passphrase no one remembers: a device
   that is still unlocked can set a new one there (**Change the passphrase**).
 - Then `jeeves-snapshot`: it takes the other devices' changes. If it reports newer files, a conflict or a
-  diverged `main`, follow `/jeeves:update` (without its session review). Report in one line that this
+  diverged `main`, invoke the Skill tool with skill `jeeves:update` and no args (you start it, so it only
+  syncs). Report in one line that this
   device is unlocked and synced, then run `jeeves-encrypt status` and go by the state again, except that
   with no request an `encryption unlocked` without `history plain` ends here: the user came to unlock, so
   do not ask what else to do.

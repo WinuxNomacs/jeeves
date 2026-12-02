@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -166,10 +167,57 @@ func (s *state) sessionStart() int {
 		}
 		os.Remove(p)
 	}
-	if n := s.queueCount() + s.setAsideCount(); n > 0 {
+	// A /jeeves:update hold is released by that run; one from a session that ended mid-run would keep
+	// background updates waiting until it goes stale, unseen.
+	if f, ok := s.lockFields(); ok && len(f) > 2 && f[2] == "manual" && isNum(f[1]) && now()-digits(f[1]) > 3600 && s.enabled() {
+		fmt.Fprintf(s.stdout, "jeeves: a /jeeves:update run has held background updates for %d minutes (a session that ended mid-run?); they wait until it ends, at most 2 hours. If no /jeeves:update is running, jeeves-auto release ends the hold.\n", (now()-digits(f[1]))/60)
+	}
+	here, elsewhere, names := s.queueByProject(sessionProject())
+	if n := here + s.setAsideCount(); n > 0 {
 		fmt.Fprintf(s.stdout, "jeeves: %d item(s) from background updates wait for the user's next /jeeves:update (project rules, changes set aside, or decisions only the user makes).\n", n)
 	}
+	if elsewhere > 0 {
+		fmt.Fprintf(s.stdout, "jeeves: %d item(s) from background updates are queued for other projects (%s): /jeeves:update in a session there takes them up.\n", elsewhere, strings.Join(names, ", "))
+	}
 	return 0
+}
+
+// sessionProject: the top of the git repo the session runs in (the hook's folder), or "" outside one.
+func sessionProject() string {
+	o, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(string(o), "\n")
+}
+
+// queueByProject counts the queued items for this session's project (or none: "(none)", as a run records a
+// session outside a repo, counts as here) and those for other projects, with those projects' folder names.
+func (s *state) queueByProject(top string) (here, elsewhere int, names []string) {
+	seen := map[string]bool{}
+	for _, n := range sortedNames(s.dir + "/queue") {
+		if !strings.HasSuffix(n, ".md") {
+			continue
+		}
+		proj := ""
+		b, _ := os.ReadFile(s.dir + "/queue/" + n)
+		for _, l := range strings.Split(string(b), "\n") {
+			if v, ok := strings.CutPrefix(l, "project: "); ok {
+				proj = strings.TrimSpace(v)
+				break
+			}
+		}
+		if proj == "" || proj == "(none)" || proj == top {
+			here++
+			continue
+		}
+		elsewhere++
+		if name := filepath.Base(proj); !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	return
 }
 
 // ---- The session's variables never reach a run ----

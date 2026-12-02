@@ -256,7 +256,11 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 		return s.run(args[1], args[2], args[3])
 	case "on":
 		if lib.LookPath("claude") == "" {
-			s.say("the claude command is not on the PATH; left off")
+			if s.enabled() {
+				s.say("the claude command is not on the PATH: background updates are on but cannot run until it is")
+			} else {
+				s.say("the claude command is not on the PATH; left off")
+			}
 			return 1
 		}
 		if !s.setEnabled("yes") {

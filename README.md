@@ -165,7 +165,8 @@ read again on each of its turns; 600 to 4,300 tokens of output. `jeeves-auto sta
 What it may do alone is narrower than `/jeeves:update`: it adds rules and revises them in place, and never
 removes or merges one, renames a heading, or changes the Security section or a rule you set firmly. Project
 rules, removals, risky items, skills from other devices and anything that needs your decision are queued for
-your next `/jeeves:update`, which takes them up.
+your next `/jeeves:update`, which takes them up (a project's rules in a session of that project: the session
+start names the projects whose items wait).
 
 How it keeps your data safe:
 - The headless session sees only a private temporary folder (in your private runtime folder, or a per-user
@@ -299,6 +300,9 @@ How the data stays whole:
 - A shared folder that disappears from `~/.claude` (moved, deleted, or a link to a drive that is not
   there) is not recorded as deleting its files on every device: the snapshot says so, and `/jeeves:update`
   asks you whether to delete them everywhere or put them back.
+- Links to folders under the shared folders (a linked `~/.claude/skills`, or a linked skill folder) are not
+  followed yet: files already shared keep syncing through them, but new files there are not shared, and
+  `/jeeves:update` names such links.
 - Each machine has an ID (`~/.claude/.jeeves-machine-id`) that it writes into its `hosts/<host>/` backup;
   a second machine reporting the same host name is stopped before it overwrites that backup (set
   `JEEVES_HOST` to give it a name of its own).

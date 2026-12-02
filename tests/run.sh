@@ -1463,6 +1463,18 @@ t_a_branch_left_by_an_unfinished_run_can_be_set_aside() {
   check "--leave refuses a branch Jeeves did not make" bash -c '[ $1 = 1 ] && grep -q "not a branch Jeeves makes" <<< "$2"' _ $rc "$out"
 }
 
+t_a_linked_shared_folder_is_named_when_run_by_hand() {
+  mkdir -p "$W/claude/skills/one" "$W/dotfiles/two"; echo one > "$W/claude/skills/one/SKILL.md"; echo two > "$W/dotfiles/two/SKILL.md"
+  ln -s "$W/dotfiles/two" "$W/claude/skills/two"
+  [ -L "$W/claude/skills/two" ] || return 0  # a system that cannot make links (Windows without the right)
+  out=$(snap)
+  check "a linked folder inside a shared one is named" grep -q "links to folders are not followed.*skills/two" <<< "$out"
+  check "and not at session start" bash -c '! grep -q "not followed" <<< "$1"' _ "$(snap --hook)"
+  mv "$W/claude/agents" "$W/dotfiles/agents" 2>/dev/null || mkdir -p "$W/dotfiles/agents"
+  ln -s "$W/dotfiles/agents" "$W/claude/agents"
+  check "a linked shared folder is named" grep -q "not followed.* agents\b\|not followed.*: agents" <<< "$(snap)"
+}
+
 t_automatic_cleanup_runs_only_when_due_and_configured() {
   old_history
   check "without cleanup settings in jeeves.conf: nothing" [ -z "$(snap --hook)" ]
@@ -2253,6 +2265,12 @@ t_background_updates_are_off_until_the_user_decides() {
   check "status says off" grep -q "auto: off" <<< "$(autobin status)"
   echo min_new_chars=10 >> "$CLAUDE_HOME/jeeves/auto.conf"; autobin on >/dev/null
   check "on keeps the other settings" grep -q '^min_new_chars=10$' "$CLAUDE_HOME/jeeves/auto.conf"
+  mkdir -p "$W/minbin"; for t in bash sh uname dirname basename cygpath; do p=$(command -v $t) && ln -s "$p" "$W/minbin/$t"; done
+  out=$(PATH=$W/minbin "$SRC/bin/jeeves-auto" on)
+  check "with no claude command, on says they stay on but cannot run" grep -q "background updates are on but cannot run" <<< "$out"
+  check "and they stay on" grep -q '^enabled=yes$' "$CLAUDE_HOME/jeeves/auto.conf"
+  L=$CLAUDE_HOME/jeeves/auto/run.lock; mkdir -p "${L%/*}"; echo "1 $(( $(date +%s) - 4000 )) manual 1" > "$L"
+  check "a /jeeves:update hold over an hour old is named at session start" grep -q "has held background updates for 66 minutes.*jeeves-auto release" <<< "$(autobin --session-start)"
 }
 
 t_a_background_run_learns_pushes_installs_and_tells_the_user_once() {
@@ -2263,9 +2281,12 @@ t_a_background_run_learns_pushes_installs_and_tells_the_user_once() {
   check "pushed" [ "$(git -C "$R" rev-parse main)" = "$(git -C "$W/remote.git" rev-parse main)" ]
   check "installed in ~/.claude" grep -q "Run the linter" "$W/claude/CLAUDE.md"
   hash=$(git -C "$R" log -1 --format=%h --grep="^learn:")
-  out=$(autobin --session-start)
+  out=$(cd "$W/proj" && autobin --session-start)
   check "the session start names the change and its undo" grep -q "Undo: /jeeves:update revert $hash" <<< "$out"
   check "and says an item waits" grep -q "1 item(s) from background updates wait" <<< "$out"
+  out=$(cd "$SCRATCH" && autobin --session-start)
+  check "in another folder, the item is named as another project's" grep -q "1 item(s) from background updates are queued for other projects (proj)" <<< "$out"
+  check "and not as waiting here" bash -c '! grep -q "wait for the user" <<< "$1"' _ "$out"
   check "the change notice is shown once" bash -c '! "$1" --session-start | grep -q Undo' _ "$SRC/bin/jeeves-auto"
   q=$(autobin queue)
   check "the queued item names the project" grep -qxF "project: $(git -C "$W/proj" rev-parse --show-toplevel)" <<< "$q"
@@ -3444,6 +3465,7 @@ run_test "after another device cleans up, a switch after an earlier fetch takes 
 run_test "a snapshot killed between copying and committing is taken back by the next one, even after a later edit" t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next
 run_test "a folder renamed only in case is not recorded as a deletion, and says so" t_a_case_only_rename_is_not_recorded_as_a_deletion
 run_test "a missing ~/.claude/projects keeps the memory backup and says so" t_a_missing_projects_folder_keeps_the_memory_backup
+run_test "a link to a folder under the shared folders is named when the snapshot runs by hand" t_a_linked_shared_folder_is_named_when_run_by_hand
 run_test "the automatic cleanup runs only when jeeves.conf turns it on and it is due" t_automatic_cleanup_runs_only_when_due_and_configured
 run_test "check reports a signed-in machine: git, gh, GitHub login, protocol, SSH key, data repo" t_check_reports_a_signed_in_machine
 run_test "check reports a missing gh, a signed-out gh, no SSH key and an unknown host key" t_check_reports_what_is_missing_or_failing

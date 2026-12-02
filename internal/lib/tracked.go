@@ -38,6 +38,36 @@ func Excluded(p string) bool {
 // top-level files when they are files (a symlink to a file counts), and the regular files found in each
 // folder without following symlinks (a symlinked folder holds none, as `find <folder> -type f` gives).
 // A name with a line break is left out: the scripts read paths one per line, so they never see one whole.
+// LinkedDirs lists the shared folders under root, and folders inside them, that are links to a folder:
+// TrackedUnder does not follow them, so new files there are not shared (files already shared still sync,
+// as they are read through the link).
+func LinkedDirs(root string) []string {
+	var out []string
+	isLinkedDir := func(p string) bool {
+		li, err := os.Lstat(p)
+		if err != nil || li.Mode()&os.ModeSymlink == 0 {
+			return false
+		}
+		fi, err := os.Stat(p)
+		return err == nil && fi.IsDir()
+	}
+	for _, d := range TrackedDirs {
+		if isLinkedDir(root + "/" + d) {
+			out = append(out, d)
+			continue
+		}
+		filepath.WalkDir(root+"/"+d, func(p string, de fs.DirEntry, err error) error {
+			if err == nil && de.Type()&fs.ModeSymlink != 0 && isLinkedDir(p) {
+				if rel, rerr := filepath.Rel(root, p); rerr == nil {
+					out = append(out, filepath.ToSlash(rel))
+				}
+			}
+			return nil
+		})
+	}
+	return out
+}
+
 func TrackedUnder(root string) []string {
 	var out []string
 	for _, f := range TrackedFiles {
