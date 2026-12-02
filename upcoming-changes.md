@@ -1430,7 +1430,9 @@ Suite 105 passed (2026-11-19).
 - Release 2.0.1 (2026-12-01): the data repo record fix ("Bug: the data repo record lost" above) and, from
   the release review, `jeeves-memories` run bare in the update skill (a dropped value took `list` as the
   path). Checks: syntax, `claude plugin validate`, `build-go.sh --check`, `go test`, the suite (184
-  passed), REHEARSAL OK from `v2.0.0`; signed manifest; CI on the release branch.
+  passed), REHEARSAL OK from `v2.0.0`; signed manifest; CI on the release branch. Tagged `v2.0.1` on 21d43b9 by
+  Claude (the user's word for this release), the tag's CI green on three OSes, marketplace pinned; a scratch
+  install of the published plugin got 2.0.1 and `jeeves-verify` passes.
 
 ## Review text gaps (found by the 2026-11-19 dry run; older text, not this phase's)
 
