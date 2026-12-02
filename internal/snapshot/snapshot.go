@@ -184,7 +184,7 @@ func (s *run) main(a lib.DataRepoArg) int {
 		if b == "" {
 			b = "detached HEAD"
 		}
-		s.say("skipped, %s is on '%s', not main; ~/.claude changes are not recorded yet", r.ShellDir, b)
+		s.say("skipped, %s is on '%s', not main (an unfinished change?); ~/.claude changes are not recorded until it is merged or set aside: run /jeeves:update", r.ShellDir, b)
 		return 1
 	}
 	if !s.noLinks() {

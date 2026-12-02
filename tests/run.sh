@@ -1441,6 +1441,26 @@ t_a_missing_projects_folder_keeps_the_memory_backup() {
   check "an existing but empty projects folder is taken: the backup follows" [ ! -e "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
 }
 
+t_a_branch_left_by_an_unfinished_run_can_be_set_aside() {
+  snap >/dev/null
+  git -C "$R" switch -q -c pref/half-done; echo "- half a rule" >> "$R/home/CLAUDE.md"
+  git -C "$R" -c core.autocrlf=false commit -qam "pref: half a rule"
+  echo "rules v2" > "$W/claude/CLAUDE.md"
+  check "the snapshot points to /jeeves:update" grep -q "not main (an unfinished change?).*run /jeeves:update" <<< "$(snap)"
+  echo x >> "$R/home/CLAUDE.md"
+  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  check "--leave refuses uncommitted changes" bash -c '[ $1 = 1 ] && grep -q "has uncommitted changes on pref/half-done" <<< "$2"' _ $rc "$out"
+  git -C "$R" -c core.autocrlf=false checkout -q -- home/CLAUDE.md
+  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  check "--leave goes back to main" bash -c '[ $1 = 0 ] && [ "$(git -C "$2" branch --show-current)" = main ]' _ $rc "$R"
+  check "and keeps the branch with its commit" bash -c 'git -C "$1" log -1 --format=%s pref/half-done | grep -q "half a rule"' _ "$R"
+  check "and says how to merge it later" grep -q "jeeves-merge pref/half-done" <<< "$out"
+  check "snapshots go on" grep -q "committed CLAUDE.md" <<< "$(snap)"
+  git -C "$R" switch -q -c topic
+  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  check "--leave refuses a branch Jeeves did not make" bash -c '[ $1 = 1 ] && grep -q "not a branch Jeeves makes" <<< "$2"' _ $rc "$out"
+}
+
 t_automatic_cleanup_runs_only_when_due_and_configured() {
   old_history
   check "without cleanup settings in jeeves.conf: nothing" [ -z "$(snap --hook)" ]
@@ -3447,6 +3467,7 @@ run_test "another program's request is left to its worker" t_another_programs_re
 run_test "the queue refuses when full or unwritable, and clears old answers" t_the_queue_refuses_when_full_or_unwritable_and_clears_old_answers
 run_test "commit takes only the named shared files" t_commit_takes_only_the_named_shared_files
 run_test "merge takes a skill's branch into main and removes it" t_merge_takes_a_skill_branch_into_main_and_removes_it
+run_test "a branch left by an unfinished run can be set aside, and snapshots go on" t_a_branch_left_by_an_unfinished_run_can_be_set_aside
 run_test "merge origin settles hosts/ by rule and stops on shared conflicts" t_merge_origin_settles_hosts_by_rule_and_stops_on_shared_conflicts
 run_test "revert undoes a commit and backs out of a conflict" t_revert_undoes_a_commit_and_backs_out_of_a_conflict
 run_test "push runs the checks first and never forces" t_push_runs_the_checks_first_and_never_forces

@@ -277,7 +277,11 @@ and `jeeves.conf` are inside the data repo: read and write them at their full pa
   (compared with `origin/main` as last fetched).
 
 If the branch is not `main`, or is dirty or merging: look at what is there (`jeeves-git status`, `jeeves-git log`). Finish a
-change-mode branch of your own from this session; for anything else, stop and ask.
+change-mode branch of your own from this session. A clean `pref/`, `conf/` or `review/` branch left by an
+earlier run (snapshots wait while the data repo is on it): show its commits (`jeeves-git log main..<branch>`)
+and ask with AskUserQuestion: "Merge it into main" (`jeeves-merge <branch> -m "<what it does>"`), "Set it
+aside" (`jeeves-merge --leave`: back to `main`, the branch kept to merge later), "Leave it as it is"
+(snapshots stay paused). For anything else, stop and ask.
 
 ## Sync mode
 

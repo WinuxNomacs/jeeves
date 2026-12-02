@@ -12,7 +12,7 @@ import (
 
 const mergeUsage = `jeeves-merge <pref|conf|review>/<name> -m <summary>
        jeeves-merge origin -m <what came in>
-       jeeves-merge --continue | --abort`
+       jeeves-merge --continue | --abort | --leave`
 
 // Merge is `jeeves merge`:
 //
@@ -25,6 +25,9 @@ const mergeUsage = `jeeves-merge <pref|conf|review>/<name> -m <summary>
 //	                        with exit 3 and their list, for the skill to settle by editing the files
 //	--continue              once each listed file holds no conflict markers: staged and committed
 //	--abort                 main put back as it was before the merge
+//	--leave                 from a branch a skill made (an unfinished run's), back to main; the branch is
+//	                        kept with its commits, to merge later. Snapshots, which commit only on main,
+//	                        go on again
 func Merge(e lib.Env, args []string, stdout, stderr io.Writer) int {
 	a, args := lib.ParseDataRepoArg(args)
 	vals, rest, ok := parse(args, map[string]bool{"-m": true})
@@ -32,7 +35,7 @@ func Merge(e lib.Env, args []string, stdout, stderr io.Writer) int {
 		return usage(stderr, mergeUsage)
 	}
 	what, msg := rest[0], vals["-m"]
-	if (what == "--continue" || what == "--abort") != (msg == "") {
+	if (what == "--continue" || what == "--abort" || what == "--leave") != (msg == "") {
 		return usage(stderr, mergeUsage)
 	}
 	s := open(e, "merge", a, what == "--abort", stdout, stderr)
@@ -45,6 +48,8 @@ func Merge(e lib.Env, args []string, stdout, stderr io.Writer) int {
 		return s.abort()
 	case "--continue":
 		return s.continueMerge()
+	case "--leave":
+		return s.leave()
 	}
 	if s.r.Merging() {
 		s.say("%s is in the middle of a merge already: jeeves-merge --continue or --abort; nothing merged", s.r.ShellDir)
@@ -69,6 +74,30 @@ func Merge(e lib.Env, args []string, stdout, stderr io.Writer) int {
 		return s.mergeOrigin(msg)
 	}
 	return s.mergeBranch(what, msg)
+}
+
+func (s *session) leave() int {
+	cur := s.branch()
+	switch {
+	case cur == "main":
+		s.say("%s is on main already", s.r.ShellDir)
+		return 0
+	case !validBranch(cur):
+		s.say("%s is on '%s', not a branch Jeeves makes (pref/, conf/, review/); nothing changed", s.r.ShellDir, cur)
+		return 1
+	case s.r.Merging():
+		s.say("%s is in the middle of a merge: jeeves-merge --continue or --abort first; nothing changed", s.r.ShellDir)
+		return 1
+	case len(s.staged()) > 0 || s.out("status", "--porcelain", "--untracked-files=no") != "":
+		s.say("%s has uncommitted changes on %s: commit them to it (jeeves-commit), or ask the user; nothing changed", s.r.ShellDir, cur)
+		return 1
+	}
+	if !s.mustGit("switch", "-q", "main") {
+		s.say("could not check out main; nothing changed")
+		return 1
+	}
+	s.say("back on main; %s is kept with its commits: merge it later with jeeves-merge %s -m \"<summary>\"", cur, cur)
+	return 0
 }
 
 func (s *session) abort() int {
