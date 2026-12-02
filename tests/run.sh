@@ -1379,6 +1379,68 @@ t_other_device_switch_reports_a_conflict_when_both_changed() {
   check "and it is still readable after the switch pruned the old history" git -C "$R" cat-file -e "$base"
 }
 
+t_other_device_switch_after_an_earlier_fetch_takes_its_change() {
+  snap >/dev/null; git -C "$R" push -q origin main 2>/dev/null; git -C "$R" fetch -q origin
+  other_device_cleans_up "rules v2 from the other device"
+  git -C "$R" fetch -q origin main  # as a locked device's snapshot, an unlock or a background push does
+  out=$(snap)
+  check "says it switched" grep -q "switched to it" <<< "$out"
+  check "commits nothing of its own" bash -c '! grep -q "committed CLAUDE.md" <<< "$1"' _ "$out"
+  check "the repo keeps the other device's change" grep -q "from the other device" "$R/home/CLAUDE.md"
+  check "and offers it to install" grep -q "repo has newer CLAUDE.md" <<< "$out"
+}
+
+t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next() {
+  snap >/dev/null
+  # What a snapshot killed between copying and committing leaves: the copy in home/, and its journal.
+  echo "rules v2" > "$W/claude/CLAUDE.md"; cp "$W/claude/CLAUDE.md" "$R/home/CLAUDE.md"
+  mkdir -p "$R/.git/jeeves"; printf '%s\tCLAUDE.md\n' "$(git hash-object "$R/home/CLAUDE.md")" > "$R/.git/jeeves/snapshot-copies"
+  echo "rules v3" > "$W/claude/CLAUDE.md"
+  out=$(snap)
+  check "the next snapshot records the newer edit" grep -q "committed CLAUDE.md" <<< "$out"
+  check "the repo holds it" grep -q "rules v3" "$R/home/CLAUDE.md"
+  check "the journal is gone" [ ! -e "$R/.git/jeeves/snapshot-copies" ]
+  check "apply has nothing to refuse" bash -c '! "$1/bin/jeeves-apply" 2>&1 | grep -q "uncommitted"' _ "$SRC"
+  # A journaled copy changed since (resolved by hand) is not taken back.
+  echo "rules v4" > "$W/claude/CLAUDE.md"; cp "$W/claude/CLAUDE.md" "$R/home/CLAUDE.md"
+  printf '%s\tCLAUDE.md\n' "$(git hash-object "$R/home/CLAUDE.md")" > "$R/.git/jeeves/snapshot-copies"
+  echo "rules v4, merged by hand" > "$R/home/CLAUDE.md"
+  out=$(snap)
+  check "a copy changed since its journal entry is left as it is" grep -q "merged by hand" "$R/home/CLAUDE.md"
+  check "and still stops the snapshot" grep -q "has uncommitted changes" <<< "$out"
+}
+
+t_a_case_only_rename_is_not_recorded_as_a_deletion() {
+  mkdir -p "$W/claude/skills/Deploy"; echo "deploy steps" > "$W/claude/skills/Deploy/SKILL.md"
+  snap >/dev/null
+  check "the skill is shared" [ -f "$R/home/skills/Deploy/SKILL.md" ]
+  mv "$W/claude/skills/Deploy" "$W/claude/skills/deploy.tmp"; mv "$W/claude/skills/deploy.tmp" "$W/claude/skills/deploy"
+  n=$(git -C "$R" rev-list --count HEAD)
+  out=$(snap)
+  check "nothing deleted" bash -c '! grep -q "deleted from the shared files" <<< "$1"' _ "$out"
+  check "the repo keeps the old name" [ -f "$R/home/skills/Deploy/SKILL.md" ]
+  check "no commit" [ "$(git -C "$R" rev-list --count HEAD)" = "$n" ]
+  check "says it was renamed only in case" grep -q "skills/deploy/SKILL.md (renamed only in case from skills/Deploy/SKILL.md" <<< "$out"
+  mv "$W/claude/skills/deploy" "$W/claude/skills/deploy.tmp"; mv "$W/claude/skills/deploy.tmp" "$W/claude/skills/Deploy"
+  check "renamed back, all is in sync" [ -z "$(snap)" ]
+}
+
+t_a_missing_projects_folder_keeps_the_memory_backup() {
+  mkdir -p "$W/claude/projects/-home-u-proj/memory"; echo "fact" > "$W/claude/projects/-home-u-proj/memory/MEMORY.md"
+  snap >/dev/null
+  check "the memory is backed up" [ -f "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+  mv "$W/claude/projects" "$W/projects.moved"
+  echo "rules v2" > "$W/claude/CLAUDE.md"
+  out=$(snap)
+  check "the backup is kept" [ -f "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+  check "and its deletion is not committed" git -C "$R" cat-file -e HEAD:hosts/testhost/projects/-home-u-proj/memory/MEMORY.md
+  check "says why" grep -q "projects is gone, so this device's memories are not backed up" <<< "$out"
+  check "the shared files are still recorded" grep -q "rules v2" "$R/home/CLAUDE.md"
+  mkdir -p "$W/claude/projects"
+  snap >/dev/null
+  check "an existing but empty projects folder is taken: the backup follows" [ ! -e "$R/hosts/testhost/projects/-home-u-proj/memory/MEMORY.md" ]
+}
+
 t_automatic_cleanup_runs_only_when_due_and_configured() {
   old_history
   check "without cleanup settings in jeeves.conf: nothing" [ -z "$(snap --hook)" ]
@@ -3298,6 +3360,10 @@ run_test "cleanup's lease refuses when another device pushed meanwhile, and main
 run_test "a failed push or an unreachable origin leaves main as it was" t_cleanup_failed_push_puts_main_back
 run_test "after another device cleans up, snapshot switches to the new history and records its unpushed change again" t_other_device_switches_and_keeps_its_unpushed_change
 run_test "after another device cleans up, a file both changed is a conflict with the right base" t_other_device_switch_reports_a_conflict_when_both_changed
+run_test "after another device cleans up, a switch after an earlier fetch takes its change instead of committing the old copy back" t_other_device_switch_after_an_earlier_fetch_takes_its_change
+run_test "a snapshot killed between copying and committing is taken back by the next one, even after a later edit" t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next
+run_test "a folder renamed only in case is not recorded as a deletion, and says so" t_a_case_only_rename_is_not_recorded_as_a_deletion
+run_test "a missing ~/.claude/projects keeps the memory backup and says so" t_a_missing_projects_folder_keeps_the_memory_backup
 run_test "the automatic cleanup runs only when jeeves.conf turns it on and it is due" t_automatic_cleanup_runs_only_when_due_and_configured
 run_test "check reports a signed-in machine: git, gh, GitHub login, protocol, SSH key, data repo" t_check_reports_a_signed_in_machine
 run_test "check reports a missing gh, a signed-out gh, no SSH key and an unknown host key" t_check_reports_what_is_missing_or_failing

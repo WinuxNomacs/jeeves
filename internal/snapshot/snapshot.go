@@ -190,6 +190,7 @@ func (s *run) main(a lib.DataRepoArg) int {
 	if !s.noLinks() {
 		return 1
 	}
+	s.recoverCopies()
 	if st, _ := r.Out("status", "--porcelain"); r.Merging() || (st != "" && !s.onlyOwnLeftovers()) {
 		s.say("skipped, %s has uncommitted changes; ~/.claude changes are not recorded yet", r.ShellDir)
 		return 1
@@ -216,6 +217,36 @@ func (s *run) main(a lib.DataRepoArg) int {
 		return 1
 	}
 	return s.record()
+}
+
+// caseRenames: of names that differ only in case, the pairs where one is only in home/ and the other only on
+// disk (a folder or file renamed in case). The old name maps to the new one, the new name to "".
+func caseRenames(collisions map[string]bool, onDisk, inRepo []string) map[string]string {
+	disk, repo := map[string]bool{}, map[string]bool{}
+	for _, p := range onDisk {
+		disk[p] = true
+	}
+	for _, p := range inRepo {
+		repo[p] = true
+	}
+	groups := map[string][]string{}
+	for p := range collisions {
+		groups[strings.ToLower(p)] = append(groups[strings.ToLower(p)], p)
+	}
+	out := map[string]string{}
+	for _, g := range groups {
+		if len(g) != 2 {
+			continue
+		}
+		a, b := g[0], g[1]
+		if !repo[a] || disk[a] {
+			a, b = b, a
+		}
+		if repo[a] && !disk[a] && disk[b] && !repo[b] {
+			out[a], out[b] = b, ""
+		}
+	}
+	return out
 }
 
 // noLinks: the data repo holds no link (said, nothing recorded, when it does).
@@ -301,6 +332,32 @@ func (s *run) pullOrigin() {
 	}
 }
 
+// lastShared: the last origin/main this device took, so a commit main holds. origin/main as read before
+// this run's fetch is that only when no earlier command fetched the cleaned history without switching (a
+// locked device's snapshot, an unlock, a background push): otherwise it is the other device's new tip, and
+// taking it would set every file it changed to its version and commit this device's older copy back. So
+// the newest place origin/main pointed (its reflog) that main holds; "" when none is known.
+func (s *run) lastShared(lastOrigin string) string {
+	r := s.r
+	held := func(c string) bool {
+		return c != "" && r.GitQuiet("cat-file", "-e", c+"^{commit}") == nil &&
+			r.GitQuiet("merge-base", "--is-ancestor", c, "HEAD") == nil
+	}
+	if held(lastOrigin) {
+		return lastOrigin
+	}
+	out, err := r.Raw("reflog", "show", "--format=%H", "refs/remotes/origin/main", "--")
+	if err != nil {
+		return ""
+	}
+	for _, c := range strings.Fields(string(out)) {
+		if held(c) {
+			return c
+		}
+	}
+	return ""
+}
+
 // switchToCleanedHistory: another device cleaned up the history, so origin/main shares no commit with main.
 // This device's old history goes into a bundle and the new one is taken. Files this device changed in
 // commits it never pushed get, as their last synced version, the one it last shared with origin, so the
@@ -316,7 +373,8 @@ func (s *run) switchToCleanedHistory(lastOrigin string) {
 			"(disk full?); nothing switched, recording locally")
 		return
 	}
-	if lastOrigin != "" && r.GitQuiet("cat-file", "-e", lastOrigin+"^{commit}") == nil {
+	lastOrigin = s.lastShared(lastOrigin)
+	if lastOrigin != "" {
 		names, _ := r.Raw("-c", "core.quotepath=false", "diff", "--name-only", "-z", lastOrigin, "HEAD", "--", "home/")
 		tmp := r.StateDir + "/base.sync-tmp"
 		for _, n := range strings.Split(strings.TrimSuffix(string(names), "\x00"), "\x00") {
@@ -426,11 +484,66 @@ func (s *run) changed(paths ...string) []string {
 	return res
 }
 
+// copiesFile journals each change a snapshot makes in home/ before its commit ("<hash>\t<path>", "-" for a
+// removal), so a run killed between the two (the worker's deadline, a power cut) can be taken back by the
+// next one even after the file changed again on disk. Inside .git: never tracked, never synced.
+func (s *run) copiesFile() string { return s.r.CryptDir + "/snapshot-copies" }
+
+func (s *run) journal(p, h string) bool {
+	if os.MkdirAll(s.r.CryptDir, 0o700) != nil {
+		return false
+	}
+	f, err := os.OpenFile(s.copiesFile(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return false
+	}
+	_, werr := fmt.Fprintf(f, "%s\t%s\n", h, p)
+	return f.Close() == nil && werr == nil
+}
+
+// recoverCopies takes back what a killed snapshot left in home/: each journaled file still exactly as it
+// copied it (or still removed) goes back to the last commit. A file changed since (a merge being resolved
+// by hand) is left as it is.
+func (s *run) recoverCopies() {
+	r := s.r
+	b, err := os.ReadFile(s.copiesFile())
+	if err != nil || r.Merging() {
+		return
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		h, p, ok := strings.Cut(line, "\t")
+		if !ok || p == "" || lib.BadName(p) != "" {
+			continue
+		}
+		repo := r.HomeCopy + "/" + p
+		now := "-"
+		if fi, err := os.Lstat(repo); err == nil {
+			if !fi.Mode().IsRegular() {
+				continue
+			}
+			if now, err = lib.HashOf(repo); err != nil {
+				continue
+			}
+		}
+		if now != h {
+			continue
+		}
+		if r.GitQuiet("cat-file", "-e", "HEAD:home/"+p) == nil {
+			r.GitQuiet("checkout", "-q", "HEAD", "--", "home/"+p)
+		} else if h != "-" {
+			r.GitQuiet("rm", "-q", "--cached", "--ignore-unmatch", "--", "home/"+p)
+			os.Remove(repo)
+		}
+	}
+	os.Remove(s.copiesFile())
+}
+
 // undo takes back what a failed run copied into home/ and hosts/<host>/: the files as the last commit has
 // them, and none it added. Left in place, a copy that a later edit on disk no longer matches would stop
 // every snapshot (and apply) as uncommitted changes. What cannot be put back is left for the next run.
 func (s *run) undo() {
 	r := s.r
+	defer os.Remove(s.copiesFile())
 	r.GitQuiet("reset", "-q")
 	for _, d := range []string{"home", "hosts/" + s.e.Host} {
 		if r.GitQuiet("cat-file", "-e", "HEAD:"+d) == nil {
@@ -484,8 +597,18 @@ func (s *run) record() int {
 	}
 	all := lib.AllTracked(e.ClaudeHome, r.HomeCopy)
 	collisions := lib.CaseCollisions(all)
+	renamed := caseRenames(collisions, lib.TrackedUnder(e.ClaudeHome), lib.TrackedUnder(r.HomeCopy))
 	for _, p := range all {
 		disk, repo := e.ClaudeHome+"/"+p, r.HomeCopy+"/"+p
+		// A rename that changes only case: taking it would delete the old name on every device (and on a
+		// case-insensitive disk both names open the same file). Neither side is recorded; said once.
+		if to, ok := renamed[p]; ok {
+			if to != "" {
+				refused = append(refused, to+" (renamed only in case from "+p+", which other devices would "+
+					"delete; rename it back, or to a name that differs in more than case)")
+			}
+			continue
+		}
 		d, derr := lib.HashOf(disk)
 		rh, rerr := lib.HashOf(repo)
 		if derr != nil || rerr != nil {
@@ -525,6 +648,11 @@ func (s *run) record() int {
 			}
 			h := "-"
 			if d == "-" {
+				if !s.journal(p, "-") {
+					s.say("could not write to %s (disk full?); nothing recorded", lib.ShellPath(s.r.CryptDir))
+					s.undo()
+					return 1
+				}
 				if err := os.Remove(repo); err != nil && !os.IsNotExist(err) {
 					s.say("could not remove home/%s; nothing recorded", p)
 					s.undo()
@@ -538,7 +666,7 @@ func (s *run) record() int {
 					busy = append(busy, p)
 					continue
 				}
-				if rc != lib.Copied {
+				if rc != lib.Copied || !s.journal(p, h) {
 					s.say("could not copy %s into the data repo (disk full?); nothing recorded", p)
 					s.undo()
 					return 1
@@ -645,6 +773,7 @@ func (s *run) record() int {
 			s.say("deleted from the shared files, so from every device at its next sync: %s", strings.Join(deleted, " "))
 		}
 	}
+	os.Remove(s.copiesFile()) // committed, or nothing to commit: nothing left to take back
 	// The base is what was copied and committed, never the disk file as it is now (it may have changed since).
 	for _, t := range took {
 		if r.SetBase(t.path, t.hash, r.HomeCopy+"/"+t.path) != nil {
@@ -723,6 +852,16 @@ func (s *run) backup() (clash bool, ok bool) {
 	}
 	if mine != "" && theirs != "" && theirs != mine && !s.o.replaceHost {
 		return true, true
+	}
+	// No ~/.claude/projects at all, on a device whose memories are backed up: most likely the folder moved
+	// or was emptied, and taking that would empty the backup. Keep it as it is and say so.
+	if _, err := os.Stat(e.ClaudeHome + "/projects"); os.IsNotExist(err) {
+		if ents, _ := os.ReadDir(hostDir + "/projects"); len(ents) > 0 {
+			s.say("%s/projects is gone, so this device's memories are not backed up; the backup in hosts/%s/ "+
+				"is kept as it is. To clear it, remove hosts/%s/projects in the data repo with /jeeves:update",
+				lib.ShellPath(e.ClaudeHome), e.Host, e.Host)
+			return false, true
+		}
 	}
 	tmp := r.StateDir + "/host.sync-tmp"
 	good := os.RemoveAll(tmp) == nil && os.MkdirAll(tmp, 0o777) == nil
