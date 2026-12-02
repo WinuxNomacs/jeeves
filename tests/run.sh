@@ -2263,9 +2263,12 @@ t_a_background_run_learns_pushes_installs_and_tells_the_user_once() {
   check "pushed" [ "$(git -C "$R" rev-parse main)" = "$(git -C "$W/remote.git" rev-parse main)" ]
   check "installed in ~/.claude" grep -q "Run the linter" "$W/claude/CLAUDE.md"
   hash=$(git -C "$R" log -1 --format=%h --grep="^learn:")
-  out=$(autobin --session-start)
+  out=$(cd "$W/proj" && autobin --session-start)
   check "the session start names the change and its undo" grep -q "Undo: /jeeves:update revert $hash" <<< "$out"
   check "and says an item waits" grep -q "1 item(s) from background updates wait" <<< "$out"
+  out=$(cd "$SCRATCH" && autobin --session-start)
+  check "in another folder, the item is named as another project's" grep -q "1 item(s) from background updates are queued for other projects (proj)" <<< "$out"
+  check "and not as waiting here" bash -c '! grep -q "wait for the user" <<< "$1"' _ "$out"
   check "the change notice is shown once" bash -c '! "$1" --session-start | grep -q Undo' _ "$SRC/bin/jeeves-auto"
   q=$(autobin queue)
   check "the queued item names the project" grep -qxF "project: $(git -C "$W/proj" rev-parse --show-toplevel)" <<< "$q"
