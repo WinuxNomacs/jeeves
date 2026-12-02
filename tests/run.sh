@@ -2037,6 +2037,22 @@ t_scan_refuses_plain_text_in_an_earlier_outgoing_commit() {
   check "exit 1" [ $rc = 1 ]
 }
 
+t_a_plain_file_in_an_encrypted_repo_is_folded_encrypted_not_accepted() {
+  crypt_env; snap >/dev/null; encrypt on >/dev/null; git -C "$R" push -q origin main 2>/dev/null
+  echo plain > "$R/home/agents/p.md"
+  stage_unfiltered home/agents/p.md; git -C "$R" commit -qm plain
+  # Git then sees the file as changed (its filter gives other bytes): committed again, it is stored encrypted.
+  "$SRC/bin/jeeves-commit" -m "agent p" -- home/agents/p.md >/dev/null
+  out=$("$SRC/bin/jeeves-push" 2>&1); rc=$?
+  check "the push refuses the plain copy in the earlier commit" bash -c '[ $1 = 1 ] && grep -q "not encrypted: home/agents/p.md" <<< "$2"' _ $rc "$out"
+  check "and names the fold, not --accept" bash -c 'grep -q "never pushed: fold the commits not yet pushed (jeeves-commit --fold)" <<< "$1" && ! grep -q -- "--accept" <<< "$1"' _ "$out"
+  "$SRC/bin/jeeves-commit" --fold -m "folded to encrypt a file" >/dev/null
+  check "after the fold it is stored encrypted" is_encrypted_blob "$R" HEAD:home/agents/p.md
+  check "the scan passes" "$SRC/bin/jeeves-scan" >/dev/null
+  check "the working tree is still plain" grep -qx plain "$R/home/agents/p.md"
+  check "and clean" [ -z "$(git -C "$R" status --porcelain)" ]
+}
+
 t_outgoing_checks_fail_closed_when_a_commit_cannot_be_read() {
   crypt_env; snap >/dev/null; encrypt on >/dev/null; git -C "$R" push -q origin main 2>/dev/null
   # Age output in shape that decrypts with no key: the textconv fails, so git cannot show the commit.
@@ -3524,6 +3540,7 @@ if true; then
   run_test "scan refuses a file that would be pushed unencrypted" t_scan_refuses_a_file_that_would_be_pushed_unencrypted
   run_test "scan refuses plain text in an earlier outgoing commit, even when a later one removed it" t_scan_refuses_plain_text_in_an_earlier_outgoing_commit
   run_test "risk reads an encrypted data repo with the key" t_risk_reads_an_encrypted_data_repo_with_the_key
+  run_test "a plain file in an encrypted repo is folded encrypted, never accepted" t_a_plain_file_in_an_encrypted_repo_is_folded_encrypted_not_accepted
   run_test "the outgoing checks fail closed when a commit cannot be read" t_outgoing_checks_fail_closed_when_a_commit_cannot_be_read
   run_test "plain text that starts like age output is still encrypted" t_plain_text_that_starts_like_age_output_is_still_encrypted
   run_test "cleanup --all leaves one encrypted commit, and another device follows" t_cleanup_all_leaves_one_encrypted_commit_and_another_device_follows

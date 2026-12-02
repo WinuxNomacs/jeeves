@@ -62,10 +62,17 @@ func Push(e lib.Env, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if len(stop) > 0 {
+		plain, other := false, false
 		for _, f := range stop {
 			io.WriteString(stdout, "jeeves scan: "+f.Msg+"\n")
+			plain, other = plain || f.Plain, other || !f.Plain
 		}
-		s.say("nothing pushed: a secret is taken out where it lives, then the commits not yet pushed are folded (jeeves-commit --fold); a finding the user confirms is not a secret is pushed with --accept '<its place>'")
+		if plain {
+			s.say("nothing pushed: a file not encrypted in an encrypted data repo is never pushed: fold the commits not yet pushed (jeeves-commit --fold), which stores it encrypted, then push again")
+		}
+		if other {
+			s.say("nothing pushed: a secret is taken out where it lives, then the commits not yet pushed are folded (jeeves-commit --fold); a finding the user confirms is not a secret is pushed with --accept '<its place>'")
+		}
 		return 1
 	}
 	// A flag counts only while its line is still in what main would bring every device: a line added and

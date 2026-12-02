@@ -2,6 +2,7 @@ package version
 
 import (
 	"io"
+	"os"
 	"strings"
 
 	"github.com/WinuxNomacs/jeeves/internal/lib"
@@ -133,6 +134,19 @@ func (s *session) fold(msg string) int {
 	}
 	before := s.r.RevParse("main")
 	if !s.mustGit("reset", "-q", "--soft", origin) {
+		return 1
+	}
+	// In an encrypted data repo, each file goes through the filter again, so one a git without it committed
+	// plain (and took for unchanged since) is folded encrypted. The working tree is clean: only that changes.
+	var dirs []string
+	for _, d := range []string{"home", "hosts"} {
+		if fi, err := os.Stat(s.r.Dir + "/" + d); err == nil && fi.IsDir() {
+			dirs = append(dirs, d)
+		}
+	}
+	if s.r.Encrypted() && len(dirs) > 0 && !s.mustGit(append([]string{"add", "--renormalize", "--"}, dirs...)...) {
+		s.git("reset", "-q", "--soft", before)
+		s.say("could not encrypt the files again; main is as it was")
 		return 1
 	}
 	if len(s.staged()) == 0 {
