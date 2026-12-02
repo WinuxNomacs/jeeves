@@ -357,6 +357,8 @@ t_a_project_with_a_home_folder_is_not_taken_for_the_data_repo() {
   check "the project gets no commit" [ "$(git -C "$P" rev-list --count HEAD)" = "$n" ]
   check "and keeps its files" [ -f "$P/home/settings.json" ] && [ -z "$(git -C "$P" status --porcelain)" ]
   check "says Jeeves is not set up" grep -q "not set up on this machine" <<< "$out"
+  mkdir -p "$CLAUDE_HOME/jeeves" && echo "enabled=no" > "$CLAUDE_HOME/jeeves/auto.conf"
+  check "on a device set up before, says syncing stopped" grep -q "was set up on this device, but its data repo is no longer recorded.*nothing is synced" <<< "$(cd "$P" && snap --hook)"
 }
 
 t_data_repo_is_remembered_for_bare_commands() {

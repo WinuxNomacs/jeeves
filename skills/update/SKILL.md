@@ -254,7 +254,7 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
 ## Find the data repo
 
 Run `jeeves-status --data-repo "${user_config.data_repo}"`. If it says the data repo is encrypted and this
-device is locked, stop and point the user to `/jeeves:encryption`. If it says Jeeves is not set up on this machine yet, or that the data
+device is locked, stop and point the user to `/jeeves:encryption`. If it says Jeeves is not set up on this machine yet (or that its data repo is no longer recorded), or that the data
 repo is not a git repository, stop and tell the user to run `/jeeves:setup` (after setting the plugin option
 `data_repo` if it is empty). Never clone or create the data repo here: setup also offers to restore another
 machine's backup, which only it can do before the first sync. Otherwise go on: that command also records
