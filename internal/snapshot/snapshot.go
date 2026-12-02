@@ -219,6 +219,36 @@ func (s *run) main(a lib.DataRepoArg) int {
 	return s.record()
 }
 
+// caseRenames: of names that differ only in case, the pairs where one is only in home/ and the other only on
+// disk (a folder or file renamed in case). The old name maps to the new one, the new name to "".
+func caseRenames(collisions map[string]bool, onDisk, inRepo []string) map[string]string {
+	disk, repo := map[string]bool{}, map[string]bool{}
+	for _, p := range onDisk {
+		disk[p] = true
+	}
+	for _, p := range inRepo {
+		repo[p] = true
+	}
+	groups := map[string][]string{}
+	for p := range collisions {
+		groups[strings.ToLower(p)] = append(groups[strings.ToLower(p)], p)
+	}
+	out := map[string]string{}
+	for _, g := range groups {
+		if len(g) != 2 {
+			continue
+		}
+		a, b := g[0], g[1]
+		if !repo[a] || disk[a] {
+			a, b = b, a
+		}
+		if repo[a] && !disk[a] && disk[b] && !repo[b] {
+			out[a], out[b] = b, ""
+		}
+	}
+	return out
+}
+
 // noLinks: the data repo holds no link (said, nothing recorded, when it does).
 func (s *run) noLinks() bool {
 	if msg := s.r.LinkProblem(); msg != "" {
@@ -567,8 +597,18 @@ func (s *run) record() int {
 	}
 	all := lib.AllTracked(e.ClaudeHome, r.HomeCopy)
 	collisions := lib.CaseCollisions(all)
+	renamed := caseRenames(collisions, lib.TrackedUnder(e.ClaudeHome), lib.TrackedUnder(r.HomeCopy))
 	for _, p := range all {
 		disk, repo := e.ClaudeHome+"/"+p, r.HomeCopy+"/"+p
+		// A rename that changes only case: taking it would delete the old name on every device (and on a
+		// case-insensitive disk both names open the same file). Neither side is recorded; said once.
+		if to, ok := renamed[p]; ok {
+			if to != "" {
+				refused = append(refused, to+" (renamed only in case from "+p+", which other devices would "+
+					"delete; rename it back, or to a name that differs in more than case)")
+			}
+			continue
+		}
 		d, derr := lib.HashOf(disk)
 		rh, rerr := lib.HashOf(repo)
 		if derr != nil || rerr != nil {

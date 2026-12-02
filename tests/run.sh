@@ -1410,6 +1410,21 @@ t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next() {
   check "and still stops the snapshot" grep -q "has uncommitted changes" <<< "$out"
 }
 
+t_a_case_only_rename_is_not_recorded_as_a_deletion() {
+  mkdir -p "$W/claude/skills/Deploy"; echo "deploy steps" > "$W/claude/skills/Deploy/SKILL.md"
+  snap >/dev/null
+  check "the skill is shared" [ -f "$R/home/skills/Deploy/SKILL.md" ]
+  mv "$W/claude/skills/Deploy" "$W/claude/skills/deploy.tmp"; mv "$W/claude/skills/deploy.tmp" "$W/claude/skills/deploy"
+  n=$(git -C "$R" rev-list --count HEAD)
+  out=$(snap)
+  check "nothing deleted" bash -c '! grep -q "deleted from the shared files" <<< "$1"' _ "$out"
+  check "the repo keeps the old name" [ -f "$R/home/skills/Deploy/SKILL.md" ]
+  check "no commit" [ "$(git -C "$R" rev-list --count HEAD)" = "$n" ]
+  check "says it was renamed only in case" grep -q "skills/deploy/SKILL.md (renamed only in case from skills/Deploy/SKILL.md" <<< "$out"
+  mv "$W/claude/skills/deploy" "$W/claude/skills/deploy.tmp"; mv "$W/claude/skills/deploy.tmp" "$W/claude/skills/Deploy"
+  check "renamed back, all is in sync" [ -z "$(snap)" ]
+}
+
 t_automatic_cleanup_runs_only_when_due_and_configured() {
   old_history
   check "without cleanup settings in jeeves.conf: nothing" [ -z "$(snap --hook)" ]
@@ -3331,6 +3346,7 @@ run_test "after another device cleans up, snapshot switches to the new history a
 run_test "after another device cleans up, a file both changed is a conflict with the right base" t_other_device_switch_reports_a_conflict_when_both_changed
 run_test "after another device cleans up, a switch after an earlier fetch takes its change instead of committing the old copy back" t_other_device_switch_after_an_earlier_fetch_takes_its_change
 run_test "a snapshot killed between copying and committing is taken back by the next one, even after a later edit" t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next
+run_test "a folder renamed only in case is not recorded as a deletion, and says so" t_a_case_only_rename_is_not_recorded_as_a_deletion
 run_test "the automatic cleanup runs only when jeeves.conf turns it on and it is due" t_automatic_cleanup_runs_only_when_due_and_configured
 run_test "check reports a signed-in machine: git, gh, GitHub login, protocol, SSH key, data repo" t_check_reports_a_signed_in_machine
 run_test "check reports a missing gh, a signed-out gh, no SSH key and an unknown host key" t_check_reports_what_is_missing_or_failing
