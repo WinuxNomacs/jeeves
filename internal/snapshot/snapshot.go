@@ -804,6 +804,10 @@ func (s *run) record() int {
 		s.say("not taken, so every device can hold it: %s; rename it in ~/.claude", strings.Join(refused, "; "))
 		status = 1
 	}
+	// Said when run by hand (as /jeeves:update does), not at each session start.
+	if linked := lib.LinkedDirs(e.ClaudeHome); len(linked) > 0 && !o.hook {
+		s.say("links to folders are not followed, so new files in them are not shared (files already shared still sync): %s", strings.Join(linked, " "))
+	}
 	// Newer skills, agents and commands are held by jeeves-apply until the user accepts them.
 	var newer, waiting []string
 	for _, p := range pending {
