@@ -317,12 +317,16 @@ How the data stays whole:
   caller instead.
 
 `jeeves-snapshot` only commits onto a clean `main`. While the data repo is on another branch or has
-uncommitted changes (other than its own copies from a run that failed or was stopped), it skips and says so.
+uncommitted changes (other than its own copies from a run that failed or was stopped, which it takes back
+even after the file changed again), it skips and says so.
 When `~/.claude` holds none of the shared files a device synced before (the folder moved or was emptied), it
-records nothing rather than delete them on every device. A deleted shared file is reported as such, by the
+records nothing rather than delete them on every device; likewise, with `~/.claude/projects` gone it keeps
+the device's memory backup as it was. A deleted shared file is reported as such, by the
 snapshot that records it and by `jeeves-apply` on the other devices. It does not take a shared file whose name another system can't
 hold (characters Windows forbids such as `:` or `?`, a name ending in a dot or space, or two names that
-differ only in case), and says which and why.
+differ only in case), and says which and why; a folder or file renamed only in case is not recorded as a
+deletion. After another device cleans up the history, it compares with the last history this device took,
+so the other device's changes are offered to install, never overwritten.
 
 ## The data repo
 
