@@ -349,6 +349,9 @@ func (u *runner) body(sid, tp, folder string) {
 	case "scan":
 		u.outcome += ",not-pushed(scan)"
 		u.notice("problem-push", "jeeves: a background update found what may be a secret in the outgoing commits and pushed nothing: run /jeeves:update.")
+	case "unscanned":
+		u.outcome += ",not-pushed(unscanned)"
+		u.notice("problem-push", "jeeves: a background update could not run the secrets check on its outgoing commits (the encryption key not in this device's key store, or git could not read them), so it pushed nothing; its commits are kept: run /jeeves:update.")
 	case "risk":
 		u.outcome += ",not-pushed(risk)"
 		u.notice("problem-push", "jeeves: flagged lines in the outgoing commits wait for the user's OK, so a background update pushed nothing: run /jeeves:update.")
@@ -822,7 +825,8 @@ func (u *runner) queueItems(run, sid, top string) {
 }
 
 // pushScanned scans and risk-checks what main would send, then pushes exactly the commit checked; one retry
-// after merging what arrived. Returns pushed, nothing, local, scan or risk.
+// after merging what arrived. Returns pushed, nothing, local, scan (a finding), unscanned (the check could not
+// run: the key not in the store, or git could not read the commits) or risk.
 func (u *runner) pushScanned() string {
 	for try := 1; try <= 3; try++ {
 		sha := u.out("rev-parse", "-q", "--verify", "main")
@@ -832,7 +836,15 @@ func (u *runner) pushScanned() string {
 		if u.out("rev-parse", "-q", "--verify", "refs/remotes/origin/main") == sha {
 			return "nothing"
 		}
-		if scan.Run(u.e, nil, io.Discard, io.Discard) != 0 {
+		if u.r.EncryptedAt("main") && !u.e.LoadKey(u.r) {
+			return "unscanned"
+		}
+		found, _, err := scan.Findings(u.r, u.r.OutgoingRange())
+		if err != nil {
+			os.Unsetenv("JEEVES_AGE_KEY")
+			return "unscanned"
+		}
+		if len(found) > 0 {
 			os.Unsetenv("JEEVES_AGE_KEY")
 			return "scan"
 		}
