@@ -54,6 +54,18 @@ type runner struct {
 	watch   *exec.Cmd
 	dataLk  *lib.Lock
 	outcome string
+	sid     string // the session reviewed, and where its extract starts and ends
+	from    int64
+	upTo    int64
+}
+
+// failBeforeChild ends a run that failed before its child started: logged, paused an hour and told once,
+// so the Stop hook does not start the same failing run after every reply.
+func (u *runner) failBeforeChild(stop func(), outcome, why, notice string) {
+	u.notice("problem-run", "jeeves: "+notice)
+	u.logRun(outcome, why)
+	u.backoff(3600)
+	stop()
 }
 
 func (u *runner) cleanup() {
@@ -227,13 +239,11 @@ func (u *runner) body(sid, tp, folder string) {
 	offset, _ := u.readSession(sid)
 	base := u.runBase()
 	if base == "" {
-		u.logRun("failed", "(no temp folder)")
-		stop()
+		u.failBeforeChild(stop, "failed", "(no temp folder)", "a background update could not make its private temp folder (disk full?) and is paused for an hour.")
 	}
 	run, err := makeRunFolder(base)
 	if err != nil {
-		u.logRun("failed", "(no temp folder)")
-		stop()
+		u.failBeforeChild(stop, "failed", "(no temp folder)", "a background update could not make its private temp folder (disk full?) and is paused for an hour.")
 	}
 	u.with(func() { u.run = run })
 	runSh := lib.ShellPath(run) // as the records, the brief and the bash version write it
@@ -251,15 +261,14 @@ func (u *runner) body(sid, tp, folder string) {
 	nonce := hex.EncodeToString(nb)
 	ef, err := os.Create(run + "/extract.txt")
 	if err != nil {
-		u.logRun("skipped", "(transcript unreadable)")
-		stop()
+		u.failBeforeChild(stop, "failed", "(no temp folder)", "a background update could not write in its private temp folder (disk full?) and is paused for an hour.")
 	}
 	newOffset, _, err := extract(lib.NativePath(tp), offset, nonce, u.maxChars, false, ef)
 	ef.Close()
 	if err != nil {
-		u.logRun("skipped", "(transcript unreadable)")
-		stop()
+		u.failBeforeChild(stop, "skipped", "(transcript unreadable)", "a background update could not read this session's transcript and is paused for an hour.")
 	}
+	u.sid, u.from, u.upTo = sid, offset, newOffset
 	if fi, err := os.Stat(run + "/extract.txt"); err != nil || fi.Size() == 0 {
 		u.writeSession(sid, newOffset, now())
 		u.logRun("nothing", "(no new messages)")
@@ -267,9 +276,11 @@ func (u *runner) body(sid, tp, folder string) {
 	}
 
 	rules := r.HomeCopy + "/CLAUDE.md"
+	if _, err := os.Stat(rules); os.IsNotExist(err) {
+		u.failBeforeChild(stop, "skipped", "(no global CLAUDE.md)", "background updates add to your global rules, and there is no ~/.claude/CLAUDE.md yet: create one (it may be empty) and they start; paused for an hour.")
+	}
 	if lib.CopyFile(rules, run+"/orig/CLAUDE.md") != nil || lib.CopyFile(rules, run+"/edit/CLAUDE.md") != nil {
-		u.logRun("failed", "(could not copy the rules)")
-		stop()
+		u.failBeforeChild(stop, "failed", "(could not copy the rules)", "a background update could not copy the global rules into its temp folder (disk full?) and is paused for an hour.")
 	}
 	top, proj := "", ""
 	if o, err := exec.Command("git", "-C", lib.NativePath(folder), "rev-parse", "--show-toplevel").Output(); err == nil {
@@ -565,6 +576,7 @@ wait:
 				os.Remove(u.dir + "/child")
 				u.backoff(3600)
 				u.logRun("failed", fmt.Sprintf("(stopped at the deadline, %ds)", u.deadline))
+				u.overDeadline()
 				stop()
 			}
 		}
@@ -586,12 +598,35 @@ wait:
 			u.logRun("failed", "(usage limit; paused a day) "+use)
 		} else {
 			u.backoff(3600)
-			u.notice("problem-child", fmt.Sprintf("jeeves: a background update failed (Claude Code exit %d; signed out, or the plugin not found?) and is paused for an hour; jeeves-auto status shows the last runs.", exit))
+			u.notice("problem-child", fmt.Sprintf("jeeves: a background update failed (Claude Code exit %d: signed out, the plugin not found, or the review ran out of turns?) and is paused for an hour; jeeves-auto status shows the last runs.", exit))
 			u.logRun("failed", fmt.Sprintf("(child exit %d) %s ms=%s turns=%s", exit, use, ms, turns))
 		}
 		return "", "", "", false
 	}
 	return use, ms, turns, true
+}
+
+// overDeadline: the child ran out of time. The first time, the same text is reviewed again in an hour; the
+// second time in a row for the same text, it is skipped (each try spends up to the deadline's worth of
+// plan usage, and would again every hour). Told either way.
+func (u *runner) overDeadline() {
+	mark := u.dir + "/over-deadline"
+	key := fmt.Sprintf("%s %d %d", u.sid, u.from, u.upTo)
+	if strings.TrimSpace(firstLine(mark)) == key {
+		u.writeSession(u.sid, u.upTo, now())
+		os.Remove(mark)
+		u.notice("problem-child", "jeeves: a background update ran over its "+u.limitText()+" limit twice on the same part of a session, so that part is skipped; run /jeeves:update to review the session yourself.")
+		return
+	}
+	os.WriteFile(mark, []byte(key+"\n"), 0o666)
+	u.notice("problem-child", "jeeves: a background update ran over its "+u.limitText()+" limit and was stopped; it tries the same text again in an hour.")
+}
+
+func (u *runner) limitText() string {
+	if u.deadline >= 60 && u.deadline%60 == 0 {
+		return fmt.Sprintf("%d-minute", u.deadline/60)
+	}
+	return fmt.Sprintf("%d-second", u.deadline)
 }
 
 // tokenFigures is the child's token use from its result's "usage" object, for the log: the total, then

@@ -2351,6 +2351,12 @@ t_a_hung_background_child_is_stopped_at_the_deadline() {
   check "the log says it was stopped" grep -q "stopped at the deadline" <<< "$(auto_log)"
   check "the run lock is released" [ ! -e "$CLAUDE_HOME/jeeves/auto/run.lock" ]
   check "no commit" bash -c '! git -C "$1" log -1 --format=%s | grep -q "^learn:"' _ "$R"
+  check "the user is told it will try again" grep -q "ran over its 2-second limit and was stopped; it tries the same text again" <<< "$(autobin --session-start)"
+  check "the same text is kept for next time" [ ! -e "$CLAUDE_HOME/jeeves/auto/sessions/sess1" ]
+  rm -f "$CLAUDE_HOME/jeeves/auto/backoff"
+  JEEVES_AUTO_DEADLINE_SECONDS=2 auto_run
+  check "a second time on the same text, it is skipped" [ -s "$CLAUDE_HOME/jeeves/auto/sessions/sess1" ]
+  check "and the user is told" grep -q "twice on the same part of a session, so that part is skipped" <<< "$(autobin --session-start)"
 }
 
 t_a_failed_background_child_backs_off_and_reviews_the_same_text_later() {
@@ -2556,6 +2562,12 @@ t_a_run_that_cannot_start_backs_off_and_says_why() {
   check "no child" [ ! -e "$FAKE_LOG.args" ]
   check "a back-off, so the Stop hook does not start one after every reply" [ -s "$CLAUDE_HOME/jeeves/auto/backoff" ]
   check "the user is told" grep -q "not on a clean main" <<< "$(autobin --session-start)"
+  git -C "$R" checkout -q main; rm -f "$CLAUDE_HOME/jeeves/auto/backoff"
+  git -C "$R" rm -q home/CLAUDE.md && git -C "$R" commit -qm "no rules"; rm -f "$W/claude/CLAUDE.md"
+  auto_run
+  check "with no global CLAUDE.md: no child" [ ! -e "$FAKE_LOG.args" ]
+  check "a back-off" [ -s "$CLAUDE_HOME/jeeves/auto/backoff" ]
+  check "and the user is told what to do" grep -q "there is no ~/.claude/CLAUDE.md yet: create one" <<< "$(autobin --session-start)"
 }
 
 t_session_hooks_do_nothing_in_a_background_child() {
