@@ -6,8 +6,10 @@
 package scan
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"regexp"
 	"strings"
 
@@ -41,6 +43,12 @@ type Finding struct {
 // must be loaded (lib.Env.LoadKey) when the data repo is encrypted. An error when the commits could not be
 // read: nothing is known about them then, and nothing may be pushed.
 func Findings(r *lib.Repo, rng string) ([]Finding, int, error) {
+	// Tests make a scan fail from a point in a run on: while the file JEEVES_TEST_SCAN_FAIL names exists.
+	if f := os.Getenv("JEEVES_TEST_SCAN_FAIL"); f != "" {
+		if _, err := os.Stat(f); err == nil {
+			return nil, 0, errors.New("the outgoing commits could not be read (JEEVES_TEST_SCAN_FAIL)")
+		}
+	}
 	var found []Finding
 	if r.EncryptedAt("main") {
 		// Each blob under home/ or hosts/ in the outgoing commits, once, with the first commit that holds it.

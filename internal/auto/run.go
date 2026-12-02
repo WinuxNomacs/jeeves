@@ -54,6 +54,18 @@ type runner struct {
 	watch   *exec.Cmd
 	dataLk  *lib.Lock
 	outcome string
+	sid     string // the session reviewed, and where its extract starts and ends
+	from    int64
+	upTo    int64
+}
+
+// failBeforeChild ends a run that failed before its child started: logged, paused an hour and told once,
+// so the Stop hook does not start the same failing run after every reply.
+func (u *runner) failBeforeChild(stop func(), outcome, why, notice string) {
+	u.notice("problem-run", "jeeves: "+notice)
+	u.logRun(outcome, why)
+	u.backoff(3600)
+	stop()
 }
 
 func (u *runner) cleanup() {
@@ -227,13 +239,11 @@ func (u *runner) body(sid, tp, folder string) {
 	offset, _ := u.readSession(sid)
 	base := u.runBase()
 	if base == "" {
-		u.logRun("failed", "(no temp folder)")
-		stop()
+		u.failBeforeChild(stop, "failed", "(no temp folder)", "a background update could not make its private temp folder (disk full?) and is paused for an hour.")
 	}
 	run, err := makeRunFolder(base)
 	if err != nil {
-		u.logRun("failed", "(no temp folder)")
-		stop()
+		u.failBeforeChild(stop, "failed", "(no temp folder)", "a background update could not make its private temp folder (disk full?) and is paused for an hour.")
 	}
 	u.with(func() { u.run = run })
 	runSh := lib.ShellPath(run) // as the records, the brief and the bash version write it
@@ -251,15 +261,14 @@ func (u *runner) body(sid, tp, folder string) {
 	nonce := hex.EncodeToString(nb)
 	ef, err := os.Create(run + "/extract.txt")
 	if err != nil {
-		u.logRun("skipped", "(transcript unreadable)")
-		stop()
+		u.failBeforeChild(stop, "failed", "(no temp folder)", "a background update could not write in its private temp folder (disk full?) and is paused for an hour.")
 	}
 	newOffset, _, err := extract(lib.NativePath(tp), offset, nonce, u.maxChars, false, ef)
 	ef.Close()
 	if err != nil {
-		u.logRun("skipped", "(transcript unreadable)")
-		stop()
+		u.failBeforeChild(stop, "skipped", "(transcript unreadable)", "a background update could not read this session's transcript and is paused for an hour.")
 	}
+	u.sid, u.from, u.upTo = sid, offset, newOffset
 	if fi, err := os.Stat(run + "/extract.txt"); err != nil || fi.Size() == 0 {
 		u.writeSession(sid, newOffset, now())
 		u.logRun("nothing", "(no new messages)")
@@ -267,9 +276,11 @@ func (u *runner) body(sid, tp, folder string) {
 	}
 
 	rules := r.HomeCopy + "/CLAUDE.md"
+	if _, err := os.Stat(rules); os.IsNotExist(err) {
+		u.failBeforeChild(stop, "skipped", "(no global CLAUDE.md)", "background updates add to your global rules, and there is no ~/.claude/CLAUDE.md yet: create one (it may be empty) and they start; paused for an hour.")
+	}
 	if lib.CopyFile(rules, run+"/orig/CLAUDE.md") != nil || lib.CopyFile(rules, run+"/edit/CLAUDE.md") != nil {
-		u.logRun("failed", "(could not copy the rules)")
-		stop()
+		u.failBeforeChild(stop, "failed", "(could not copy the rules)", "a background update could not copy the global rules into its temp folder (disk full?) and is paused for an hour.")
 	}
 	top, proj := "", ""
 	if o, err := exec.Command("git", "-C", lib.NativePath(folder), "rev-parse", "--show-toplevel").Output(); err == nil {
@@ -338,6 +349,12 @@ func (u *runner) body(sid, tp, folder string) {
 	case "scan":
 		u.outcome += ",not-pushed(scan)"
 		u.notice("problem-push", "jeeves: a background update found what may be a secret in the outgoing commits and pushed nothing: run /jeeves:update.")
+	case "locked":
+		u.outcome += ",not-pushed(locked)"
+		u.notice("problem-push", "jeeves: another device encrypted the data repo, and this device is locked, so a background update pushed nothing; its commits are kept: run /jeeves:encryption to unlock.")
+	case "unscanned":
+		u.outcome += ",not-pushed(unscanned)"
+		u.notice("problem-push", "jeeves: a background update could not run the secrets check on its outgoing commits (the encryption key not in this device's key store, or git could not read them), so it pushed nothing; its commits are kept: run /jeeves:update.")
 	case "risk":
 		u.outcome += ",not-pushed(risk)"
 		u.notice("problem-push", "jeeves: flagged lines in the outgoing commits wait for the user's OK, so a background update pushed nothing: run /jeeves:update.")
@@ -565,6 +582,7 @@ wait:
 				os.Remove(u.dir + "/child")
 				u.backoff(3600)
 				u.logRun("failed", fmt.Sprintf("(stopped at the deadline, %ds)", u.deadline))
+				u.overDeadline()
 				stop()
 			}
 		}
@@ -586,12 +604,35 @@ wait:
 			u.logRun("failed", "(usage limit; paused a day) "+use)
 		} else {
 			u.backoff(3600)
-			u.notice("problem-child", fmt.Sprintf("jeeves: a background update failed (Claude Code exit %d; signed out, or the plugin not found?) and is paused for an hour; jeeves-auto status shows the last runs.", exit))
+			u.notice("problem-child", fmt.Sprintf("jeeves: a background update failed (Claude Code exit %d: signed out, the plugin not found, or the review ran out of turns?) and is paused for an hour; jeeves-auto status shows the last runs.", exit))
 			u.logRun("failed", fmt.Sprintf("(child exit %d) %s ms=%s turns=%s", exit, use, ms, turns))
 		}
 		return "", "", "", false
 	}
 	return use, ms, turns, true
+}
+
+// overDeadline: the child ran out of time. The first time, the same text is reviewed again in an hour; the
+// second time in a row for the same text, it is skipped (each try spends up to the deadline's worth of
+// plan usage, and would again every hour). Told either way.
+func (u *runner) overDeadline() {
+	mark := u.dir + "/over-deadline"
+	key := fmt.Sprintf("%s %d %d", u.sid, u.from, u.upTo)
+	if strings.TrimSpace(firstLine(mark)) == key {
+		u.writeSession(u.sid, u.upTo, now())
+		os.Remove(mark)
+		u.notice("problem-child", "jeeves: a background update ran over its "+u.limitText()+" limit twice on the same part of a session, so that part is skipped; run /jeeves:update to review the session yourself.")
+		return
+	}
+	os.WriteFile(mark, []byte(key+"\n"), 0o666)
+	u.notice("problem-child", "jeeves: a background update ran over its "+u.limitText()+" limit and was stopped; it tries the same text again in an hour.")
+}
+
+func (u *runner) limitText() string {
+	if u.deadline >= 60 && u.deadline%60 == 0 {
+		return fmt.Sprintf("%d-minute", u.deadline/60)
+	}
+	return fmt.Sprintf("%d-second", u.deadline)
 }
 
 // tokenFigures is the child's token use from its result's "usage" object, for the log: the total, then
@@ -787,7 +828,9 @@ func (u *runner) queueItems(run, sid, top string) {
 }
 
 // pushScanned scans and risk-checks what main would send, then pushes exactly the commit checked; one retry
-// after merging what arrived. Returns pushed, nothing, local, scan or risk.
+// after merging what arrived. Returns pushed, nothing, local, scan (a finding), unscanned (the check could not
+// run: the key not in the store, or git could not read the commits), risk, or locked (another device
+// encrypted the data repo, and this one cannot read it).
 func (u *runner) pushScanned() string {
 	for try := 1; try <= 3; try++ {
 		sha := u.out("rev-parse", "-q", "--verify", "main")
@@ -797,7 +840,15 @@ func (u *runner) pushScanned() string {
 		if u.out("rev-parse", "-q", "--verify", "refs/remotes/origin/main") == sha {
 			return "nothing"
 		}
-		if scan.Run(u.e, nil, io.Discard, io.Discard) != 0 {
+		if u.r.EncryptedAt("main") && !u.e.LoadKey(u.r) {
+			return "unscanned"
+		}
+		found, _, err := scan.Findings(u.r, u.r.OutgoingRange())
+		if err != nil {
+			os.Unsetenv("JEEVES_AGE_KEY")
+			return "unscanned"
+		}
+		if len(found) > 0 {
 			os.Unsetenv("JEEVES_AGE_KEY")
 			return "scan"
 		}
@@ -817,7 +868,15 @@ func (u *runner) pushScanned() string {
 			break
 		}
 		// Refused: what another device pushed is merged in (a conflict leaves it all for the user), then again.
-		if u.r.RemoteGit(io.Discard, io.Discard, "fetch", "-q", "origin", "main") != 0 || !u.takeData() {
+		if u.r.RemoteGit(io.Discard, io.Discard, "fetch", "-q", "origin", "main") != 0 {
+			break
+		}
+		// As the snapshot: another device's encryption is never merged into a device that cannot read it
+		// (its files would come in as ciphertext beside this device's plain ones).
+		if u.r.EncryptedAt("origin/main") && (!u.r.Unlocked() || !u.e.LoadKey(u.r)) {
+			return "locked"
+		}
+		if !u.takeData() {
 			break
 		}
 		mark := u.dir + "/in-progress"
