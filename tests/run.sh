@@ -1883,6 +1883,10 @@ t_a_key_missing_from_the_store_stops_the_pull_and_says_so() {
   before=$(git -C "$W/repoB" rev-parse HEAD)
   check "says the key is not in the store" grep -q "not in this device's key store" <<< "$(as_b snap)"
   check "main did not move" [ "$(git -C "$W/repoB" rev-parse HEAD)" = "$before" ]
+  check "status says locked, so /jeeves:encryption offers Unlock" grep -q "^encryption	locked" <<< "$(as_b encrypt status)"
+  as_b encrypt unlock >/dev/null
+  check "unlocking puts the key back" grep -q "^encryption	unlocked" <<< "$(as_b encrypt status)"
+  check "and the pull goes on" bash -c '! grep -q "not in this device" <<< "$1"' _ "$(as_b snap)"
 }
 
 t_a_failing_encryption_never_commits_plain_text() {
