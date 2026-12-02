@@ -190,6 +190,7 @@ func (s *run) main(a lib.DataRepoArg) int {
 	if !s.noLinks() {
 		return 1
 	}
+	s.recoverCopies()
 	if st, _ := r.Out("status", "--porcelain"); r.Merging() || (st != "" && !s.onlyOwnLeftovers()) {
 		s.say("skipped, %s has uncommitted changes; ~/.claude changes are not recorded yet", r.ShellDir)
 		return 1
@@ -453,11 +454,66 @@ func (s *run) changed(paths ...string) []string {
 	return res
 }
 
+// copiesFile journals each change a snapshot makes in home/ before its commit ("<hash>\t<path>", "-" for a
+// removal), so a run killed between the two (the worker's deadline, a power cut) can be taken back by the
+// next one even after the file changed again on disk. Inside .git: never tracked, never synced.
+func (s *run) copiesFile() string { return s.r.CryptDir + "/snapshot-copies" }
+
+func (s *run) journal(p, h string) bool {
+	if os.MkdirAll(s.r.CryptDir, 0o700) != nil {
+		return false
+	}
+	f, err := os.OpenFile(s.copiesFile(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return false
+	}
+	_, werr := fmt.Fprintf(f, "%s\t%s\n", h, p)
+	return f.Close() == nil && werr == nil
+}
+
+// recoverCopies takes back what a killed snapshot left in home/: each journaled file still exactly as it
+// copied it (or still removed) goes back to the last commit. A file changed since (a merge being resolved
+// by hand) is left as it is.
+func (s *run) recoverCopies() {
+	r := s.r
+	b, err := os.ReadFile(s.copiesFile())
+	if err != nil || r.Merging() {
+		return
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		h, p, ok := strings.Cut(line, "\t")
+		if !ok || p == "" || lib.BadName(p) != "" {
+			continue
+		}
+		repo := r.HomeCopy + "/" + p
+		now := "-"
+		if fi, err := os.Lstat(repo); err == nil {
+			if !fi.Mode().IsRegular() {
+				continue
+			}
+			if now, err = lib.HashOf(repo); err != nil {
+				continue
+			}
+		}
+		if now != h {
+			continue
+		}
+		if r.GitQuiet("cat-file", "-e", "HEAD:home/"+p) == nil {
+			r.GitQuiet("checkout", "-q", "HEAD", "--", "home/"+p)
+		} else if h != "-" {
+			r.GitQuiet("rm", "-q", "--cached", "--ignore-unmatch", "--", "home/"+p)
+			os.Remove(repo)
+		}
+	}
+	os.Remove(s.copiesFile())
+}
+
 // undo takes back what a failed run copied into home/ and hosts/<host>/: the files as the last commit has
 // them, and none it added. Left in place, a copy that a later edit on disk no longer matches would stop
 // every snapshot (and apply) as uncommitted changes. What cannot be put back is left for the next run.
 func (s *run) undo() {
 	r := s.r
+	defer os.Remove(s.copiesFile())
 	r.GitQuiet("reset", "-q")
 	for _, d := range []string{"home", "hosts/" + s.e.Host} {
 		if r.GitQuiet("cat-file", "-e", "HEAD:"+d) == nil {
@@ -552,6 +608,11 @@ func (s *run) record() int {
 			}
 			h := "-"
 			if d == "-" {
+				if !s.journal(p, "-") {
+					s.say("could not write to %s (disk full?); nothing recorded", lib.ShellPath(s.r.CryptDir))
+					s.undo()
+					return 1
+				}
 				if err := os.Remove(repo); err != nil && !os.IsNotExist(err) {
 					s.say("could not remove home/%s; nothing recorded", p)
 					s.undo()
@@ -565,7 +626,7 @@ func (s *run) record() int {
 					busy = append(busy, p)
 					continue
 				}
-				if rc != lib.Copied {
+				if rc != lib.Copied || !s.journal(p, h) {
 					s.say("could not copy %s into the data repo (disk full?); nothing recorded", p)
 					s.undo()
 					return 1
@@ -672,6 +733,7 @@ func (s *run) record() int {
 			s.say("deleted from the shared files, so from every device at its next sync: %s", strings.Join(deleted, " "))
 		}
 	}
+	os.Remove(s.copiesFile()) // committed, or nothing to commit: nothing left to take back
 	// The base is what was copied and committed, never the disk file as it is now (it may have changed since).
 	for _, t := range took {
 		if r.SetBase(t.path, t.hash, r.HomeCopy+"/"+t.path) != nil {

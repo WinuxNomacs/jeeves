@@ -1390,6 +1390,26 @@ t_other_device_switch_after_an_earlier_fetch_takes_its_change() {
   check "and offers it to install" grep -q "repo has newer CLAUDE.md" <<< "$out"
 }
 
+t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next() {
+  snap >/dev/null
+  # What a snapshot killed between copying and committing leaves: the copy in home/, and its journal.
+  echo "rules v2" > "$W/claude/CLAUDE.md"; cp "$W/claude/CLAUDE.md" "$R/home/CLAUDE.md"
+  mkdir -p "$R/.git/jeeves"; printf '%s\tCLAUDE.md\n' "$(git hash-object "$R/home/CLAUDE.md")" > "$R/.git/jeeves/snapshot-copies"
+  echo "rules v3" > "$W/claude/CLAUDE.md"
+  out=$(snap)
+  check "the next snapshot records the newer edit" grep -q "committed CLAUDE.md" <<< "$out"
+  check "the repo holds it" grep -q "rules v3" "$R/home/CLAUDE.md"
+  check "the journal is gone" [ ! -e "$R/.git/jeeves/snapshot-copies" ]
+  check "apply has nothing to refuse" bash -c '! "$1/bin/jeeves-apply" 2>&1 | grep -q "uncommitted"' _ "$SRC"
+  # A journaled copy changed since (resolved by hand) is not taken back.
+  echo "rules v4" > "$W/claude/CLAUDE.md"; cp "$W/claude/CLAUDE.md" "$R/home/CLAUDE.md"
+  printf '%s\tCLAUDE.md\n' "$(git hash-object "$R/home/CLAUDE.md")" > "$R/.git/jeeves/snapshot-copies"
+  echo "rules v4, merged by hand" > "$R/home/CLAUDE.md"
+  out=$(snap)
+  check "a copy changed since its journal entry is left as it is" grep -q "merged by hand" "$R/home/CLAUDE.md"
+  check "and still stops the snapshot" grep -q "has uncommitted changes" <<< "$out"
+}
+
 t_automatic_cleanup_runs_only_when_due_and_configured() {
   old_history
   check "without cleanup settings in jeeves.conf: nothing" [ -z "$(snap --hook)" ]
@@ -3310,6 +3330,7 @@ run_test "a failed push or an unreachable origin leaves main as it was" t_cleanu
 run_test "after another device cleans up, snapshot switches to the new history and records its unpushed change again" t_other_device_switches_and_keeps_its_unpushed_change
 run_test "after another device cleans up, a file both changed is a conflict with the right base" t_other_device_switch_reports_a_conflict_when_both_changed
 run_test "after another device cleans up, a switch after an earlier fetch takes its change instead of committing the old copy back" t_other_device_switch_after_an_earlier_fetch_takes_its_change
+run_test "a snapshot killed between copying and committing is taken back by the next one, even after a later edit" t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next
 run_test "the automatic cleanup runs only when jeeves.conf turns it on and it is due" t_automatic_cleanup_runs_only_when_due_and_configured
 run_test "check reports a signed-in machine: git, gh, GitHub login, protocol, SSH key, data repo" t_check_reports_a_signed_in_machine
 run_test "check reports a missing gh, a signed-out gh, no SSH key and an unknown host key" t_check_reports_what_is_missing_or_failing
