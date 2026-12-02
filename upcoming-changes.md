@@ -2,8 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Injection docs: threat model in the README, plugin repo protection (docs only, the user's
-  choice 2026-12-02)
+- **Up next:** nothing planned; next from `new.md` or Later
 - **The user's, any time:** submit the current release (2.0.2) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -1085,7 +1084,7 @@ destructive skills user-only, settings per device.
      following planted instructions can pass `--accept` itself (the tripwire and deny rules of "Script
      integrity" cover more).
 3. Signed data repo commits: not taken for now.
-4. (Later) Docs: threat model in the README; plugin repo protection (branch protection, 2FA, signed tags).
+4. Docs (done 2026-12-02): README "Security model"; plugin repo protection as a checklist (docs only).
    The deny rules moved to "Script integrity".
 
 ## Script integrity (planned 2026-11-19, the user agreed to the design)
@@ -1159,6 +1158,9 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Injection docs** (2026-12-02, `docs/threat-model`): README "Security model" (threats, what stands in
+  the way, limits, the maintainer's checklist: 2FA, a ruleset on `main`, `v*` tag protection, the release
+  key offline), each claim checked in the code. Docs only (the user's choice): no GitHub setting changed.
 - **Review text gaps** (2026-12-02, `fix/review-text-gaps`; `skills/update/SKILL.md` session review steps
   1-5, `skills/review/SKILL.md` Rules). Found by the 2026-11-19 dry run: (1) a rule the session shows was
   not followed is sharpened, not dropped; (2) change mode's default scope was already in place; (3) one

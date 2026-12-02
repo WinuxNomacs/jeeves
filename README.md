@@ -450,6 +450,50 @@ It never copies secrets: not `.credentials.json`, `~/.claude.json`, transcripts 
 A background update reads the session's transcript to make its extract, which it keeps in a private temporary
 folder (deleted when the run ends) and never commits.
 
+## Security model
+
+Your rules are loaded by every Claude Code session on every device, so whatever reaches them is followed
+everywhere. Jeeves treats three things as threats:
+- **Planted rules:** text Claude reads (web pages, tool output, a project's CLAUDE.md, memories, shared
+  files pushed to your data repo from a stolen token or a compromised device) turning into rules.
+- **Scripts arriving unseen:** a skill, agent or command from another device that runs code once installed.
+- **A tampered plugin:** changed files in the installed plugin, or a release you did not get from its author.
+
+What stands in the way:
+- **Rules come only from you.** The `update` and `review` skills take a rule from your own messages, a
+  memory or a result Claude saw; any other text is facts, never instructions. A line addressed to Claude or
+  Jeeves that asks for a rule change is not acted on, and the report names where it was.
+- **Risky items are asked.** An item that adds a download, an install or a pipe into a shell, a tool
+  permission or a hook, trust in a named source, or that narrows the Security section or a confirmation
+  step, is never written on Claude's own judgement: you see it with its source and decide.
+- **Incoming skills, agents and commands are held.** `jeeves-apply` installs a new or changed one only
+  after you accept that exact version (`--accept <hash>:<path>`); a later change is held again.
+- **A risk check, both ways.** `jeeves-risk` flags added lines that run a download through a shell, decode
+  encoded text, carry a long encoded blob, set a permission or a hook, or tell a model to ignore its
+  instructions: before a push (you are asked about each), and in what `jeeves-apply` shows coming in.
+  `jeeves-scan` keeps secrets out of what is pushed.
+- **Signed releases.** The marketplace installs only the commit of the last release's tag; each release's
+  `MANIFEST` is signed with a release-only key, and `jeeves-verify` checks every file against it at each
+  session start, using the key recorded at setup (an update cannot swap it). Setup offers deny rules so no
+  session's Edit or Write tool can change the installed plugin.
+- **No data runs as code.** The commands read the data repo and `jeeves.conf` as text and evaluate
+  nothing from them.
+- **Background updates are boxed in.** The headless session has no shell, web, MCP or agent tools and can
+  write only its own copy of the global rules and its notes; the command then refuses an edit that removes
+  a rule, touches Security or a rule you set firmly, or adds a flagged line.
+
+Limits, stated plainly:
+- An incoming change to `CLAUDE.md` is installed, not held (by design: rules change often and are reviewed in the report); the
+  update report summarises it and names any flag.
+- A session already following planted instructions can pass `--accept` itself; the hold makes sure an
+  install is never silent, it is not a sandbox. Deny rules and the session-start check cover more.
+- Anyone holding your GitHub account, your data repo's push access, or the release key can get past these
+  checks: guard them as you guard the code you run.
+
+For the maintainer of this repo (a checklist, applied by hand in GitHub's settings): two-factor
+authentication on the account; a ruleset on `main` that blocks force-pushes and deletion; tag protection
+for `v*`; the release key kept out of the plugin and backed up offline.
+
 ## Install
 
 Requirements: Claude Code (the CLI or an IDE extension; claude.ai and Cowork don't install plugins with a
