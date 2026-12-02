@@ -167,6 +167,11 @@ func (s *state) sessionStart() int {
 		}
 		os.Remove(p)
 	}
+	// A /jeeves:update hold is released by that run; one from a session that ended mid-run would keep
+	// background updates waiting until it goes stale, unseen.
+	if f, ok := s.lockFields(); ok && len(f) > 2 && f[2] == "manual" && isNum(f[1]) && now()-digits(f[1]) > 3600 && s.enabled() {
+		fmt.Fprintf(s.stdout, "jeeves: a /jeeves:update run has held background updates for %d minutes (a session that ended mid-run?); they wait until it ends, at most 2 hours. If no /jeeves:update is running, jeeves-auto release ends the hold.\n", (now()-digits(f[1]))/60)
+	}
 	here, elsewhere, names := s.queueByProject(sessionProject())
 	if n := here + s.setAsideCount(); n > 0 {
 		fmt.Fprintf(s.stdout, "jeeves: %d item(s) from background updates wait for the user's next /jeeves:update (project rules, changes set aside, or decisions only the user makes).\n", n)
