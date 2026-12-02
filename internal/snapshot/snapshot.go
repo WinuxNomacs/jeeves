@@ -301,6 +301,32 @@ func (s *run) pullOrigin() {
 	}
 }
 
+// lastShared: the last origin/main this device took, so a commit main holds. origin/main as read before
+// this run's fetch is that only when no earlier command fetched the cleaned history without switching (a
+// locked device's snapshot, an unlock, a background push): otherwise it is the other device's new tip, and
+// taking it would set every file it changed to its version and commit this device's older copy back. So
+// the newest place origin/main pointed (its reflog) that main holds; "" when none is known.
+func (s *run) lastShared(lastOrigin string) string {
+	r := s.r
+	held := func(c string) bool {
+		return c != "" && r.GitQuiet("cat-file", "-e", c+"^{commit}") == nil &&
+			r.GitQuiet("merge-base", "--is-ancestor", c, "HEAD") == nil
+	}
+	if held(lastOrigin) {
+		return lastOrigin
+	}
+	out, err := r.Raw("reflog", "show", "--format=%H", "refs/remotes/origin/main", "--")
+	if err != nil {
+		return ""
+	}
+	for _, c := range strings.Fields(string(out)) {
+		if held(c) {
+			return c
+		}
+	}
+	return ""
+}
+
 // switchToCleanedHistory: another device cleaned up the history, so origin/main shares no commit with main.
 // This device's old history goes into a bundle and the new one is taken. Files this device changed in
 // commits it never pushed get, as their last synced version, the one it last shared with origin, so the
@@ -316,7 +342,8 @@ func (s *run) switchToCleanedHistory(lastOrigin string) {
 			"(disk full?); nothing switched, recording locally")
 		return
 	}
-	if lastOrigin != "" && r.GitQuiet("cat-file", "-e", lastOrigin+"^{commit}") == nil {
+	lastOrigin = s.lastShared(lastOrigin)
+	if lastOrigin != "" {
 		names, _ := r.Raw("-c", "core.quotepath=false", "diff", "--name-only", "-z", lastOrigin, "HEAD", "--", "home/")
 		tmp := r.StateDir + "/base.sync-tmp"
 		for _, n := range strings.Split(strings.TrimSuffix(string(names), "\x00"), "\x00") {

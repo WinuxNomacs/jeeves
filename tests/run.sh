@@ -1379,6 +1379,17 @@ t_other_device_switch_reports_a_conflict_when_both_changed() {
   check "and it is still readable after the switch pruned the old history" git -C "$R" cat-file -e "$base"
 }
 
+t_other_device_switch_after_an_earlier_fetch_takes_its_change() {
+  snap >/dev/null; git -C "$R" push -q origin main 2>/dev/null; git -C "$R" fetch -q origin
+  other_device_cleans_up "rules v2 from the other device"
+  git -C "$R" fetch -q origin main  # as a locked device's snapshot, an unlock or a background push does
+  out=$(snap)
+  check "says it switched" grep -q "switched to it" <<< "$out"
+  check "commits nothing of its own" bash -c '! grep -q "committed CLAUDE.md" <<< "$1"' _ "$out"
+  check "the repo keeps the other device's change" grep -q "from the other device" "$R/home/CLAUDE.md"
+  check "and offers it to install" grep -q "repo has newer CLAUDE.md" <<< "$out"
+}
+
 t_automatic_cleanup_runs_only_when_due_and_configured() {
   old_history
   check "without cleanup settings in jeeves.conf: nothing" [ -z "$(snap --hook)" ]
@@ -3298,6 +3309,7 @@ run_test "cleanup's lease refuses when another device pushed meanwhile, and main
 run_test "a failed push or an unreachable origin leaves main as it was" t_cleanup_failed_push_puts_main_back
 run_test "after another device cleans up, snapshot switches to the new history and records its unpushed change again" t_other_device_switches_and_keeps_its_unpushed_change
 run_test "after another device cleans up, a file both changed is a conflict with the right base" t_other_device_switch_reports_a_conflict_when_both_changed
+run_test "after another device cleans up, a switch after an earlier fetch takes its change instead of committing the old copy back" t_other_device_switch_after_an_earlier_fetch_takes_its_change
 run_test "the automatic cleanup runs only when jeeves.conf turns it on and it is due" t_automatic_cleanup_runs_only_when_due_and_configured
 run_test "check reports a signed-in machine: git, gh, GitHub login, protocol, SSH key, data repo" t_check_reports_a_signed_in_machine
 run_test "check reports a missing gh, a signed-out gh, no SSH key and an unknown host key" t_check_reports_what_is_missing_or_failing
