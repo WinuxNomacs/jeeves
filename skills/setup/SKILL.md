@@ -142,7 +142,8 @@ data repo), say there is nothing to restore yet and go on.
 
 ## Step 5 of 5: First sync
 
-Follow `/jeeves:update` (the update skill) with no request, and without its session review: it records this
+Invoke the Skill tool with skill `jeeves:update` and no args (you start it, so it only syncs, without its session
+review, and runs with its own allowed commands instead of a prompt for each): it records this
 machine's files, merges what differs from the shared copies (on a new machine with no sync record, it keeps
 everything both sides hold and asks before dropping text), installs the result, backs up this host under
 `hosts/<host>/` and pushes.
