@@ -179,8 +179,12 @@ How it keeps your data safe:
   and firm rules unchanged; nothing removed; at most 12 lines changed; no line the risk check flags), merges it into `main`, scans for
   secrets and risky lines, and pushes exactly the commit it checked. An edit that fails a check is set aside
   for you, never pushed.
-- One run at a time per device; a run that hangs is stopped after 15 minutes; a failure pauses runs for an
-  hour, a usage limit for a day. No worker is left behind: the run stops its headless session whenever it
+- One run at a time per device; a run that hangs is stopped after 15 minutes (the same part of a session
+  stopped twice is skipped, and you are told); every failure pauses runs for an hour and is reported at the
+  next session start, a usage limit for a day. A secrets check that cannot run (a locked key store) is
+  reported as such, not as a secret, and a device that cannot read another device's newly encrypted data
+  repo pushes nothing and asks you to unlock it. Background updates need a `~/.claude/CLAUDE.md` (it may be
+  empty) to add rules to. No worker is left behind: the run stops its headless session whenever it
   ends, stopped included; a watchdog beside that session stops it if the run itself is killed outright; and
   each session start removes what a crashed run left (its temp folder, and its session if still running,
   once its command line confirms it is one), even with background updates off. `jeeves-auto status` shows a

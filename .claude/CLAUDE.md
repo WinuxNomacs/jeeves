@@ -185,7 +185,8 @@ code that runs, and the release check would warn at every session start.
   the age command line need age 1.3+ on the PATH (skipped
   without it; the workflow installs a pinned age and fails if they are skipped); for Windows, unzip the
   release's Windows archive next to the copied tree and put it on the PATH. Tests inject a failing
-  encryption with `JEEVES_TEST_CRYPT_FAIL` (text whose files fail to encrypt; `*` for all).
+  encryption with `JEEVES_TEST_CRYPT_FAIL` (text whose files fail to encrypt; `*` for all). A secrets scan fails while the
+  file `JEEVES_TEST_SCAN_FAIL` names exists (a fake `claude` creates it mid-run).
 - Tests: `tests/run.sh` (or `tests/run.sh <a word from the test's name>`; check how many ran). To see a new
   check fail on the old code, put back only the file under test (`git show HEAD:<file> > <file>`), never
   `git stash`, which stashes the tests too.
