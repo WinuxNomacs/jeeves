@@ -2279,8 +2279,11 @@ t_background_updates_are_off_until_the_user_decides() {
   check "status says off" grep -q "auto: off" <<< "$(autobin status)"
   echo min_new_chars=10 >> "$CLAUDE_HOME/jeeves/auto.conf"; autobin on >/dev/null
   check "on keeps the other settings" grep -q '^min_new_chars=10$' "$CLAUDE_HOME/jeeves/auto.conf"
-  mkdir -p "$W/minbin"; for t in bash sh uname dirname basename cygpath; do p=$(command -v $t) && ln -s "$p" "$W/minbin/$t"; done
-  out=$(PATH=$W/minbin "$SRC/bin/jeeves-auto" on)
+  # The PATH without any folder that holds a claude command (links to a few tools would not do: Git Bash
+  # copies them, and bash.exe does not start away from its DLLs).
+  np=$(printf '%s\n' "$PATH" | tr ':' '\n' | while IFS= read -r d; do
+    [ -e "$d/claude" ] || [ -e "$d/claude.exe" ] || [ -e "$d/claude.cmd" ] || printf '%s:' "$d"; done)
+  out=$(PATH=${np%:} "$SRC/bin/jeeves-auto" on)
   check "with no claude command, on says they stay on but cannot run" grep -q "background updates are on but cannot run" <<< "$out"
   check "and they stay on" grep -q '^enabled=yes$' "$CLAUDE_HOME/jeeves/auto.conf"
   L=$CLAUDE_HOME/jeeves/auto/run.lock; mkdir -p "${L%/*}"; echo "1 $(( $(date +%s) - 4000 )) manual 1" > "$L"
