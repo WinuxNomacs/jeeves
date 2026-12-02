@@ -349,6 +349,9 @@ func (u *runner) body(sid, tp, folder string) {
 	case "scan":
 		u.outcome += ",not-pushed(scan)"
 		u.notice("problem-push", "jeeves: a background update found what may be a secret in the outgoing commits and pushed nothing: run /jeeves:update.")
+	case "locked":
+		u.outcome += ",not-pushed(locked)"
+		u.notice("problem-push", "jeeves: another device encrypted the data repo, and this device is locked, so a background update pushed nothing; its commits are kept: run /jeeves:encryption to unlock.")
 	case "unscanned":
 		u.outcome += ",not-pushed(unscanned)"
 		u.notice("problem-push", "jeeves: a background update could not run the secrets check on its outgoing commits (the encryption key not in this device's key store, or git could not read them), so it pushed nothing; its commits are kept: run /jeeves:update.")
@@ -826,7 +829,8 @@ func (u *runner) queueItems(run, sid, top string) {
 
 // pushScanned scans and risk-checks what main would send, then pushes exactly the commit checked; one retry
 // after merging what arrived. Returns pushed, nothing, local, scan (a finding), unscanned (the check could not
-// run: the key not in the store, or git could not read the commits) or risk.
+// run: the key not in the store, or git could not read the commits), risk, or locked (another device
+// encrypted the data repo, and this one cannot read it).
 func (u *runner) pushScanned() string {
 	for try := 1; try <= 3; try++ {
 		sha := u.out("rev-parse", "-q", "--verify", "main")
@@ -864,7 +868,15 @@ func (u *runner) pushScanned() string {
 			break
 		}
 		// Refused: what another device pushed is merged in (a conflict leaves it all for the user), then again.
-		if u.r.RemoteGit(io.Discard, io.Discard, "fetch", "-q", "origin", "main") != 0 || !u.takeData() {
+		if u.r.RemoteGit(io.Discard, io.Discard, "fetch", "-q", "origin", "main") != 0 {
+			break
+		}
+		// As the snapshot: another device's encryption is never merged into a device that cannot read it
+		// (its files would come in as ciphertext beside this device's plain ones).
+		if u.r.EncryptedAt("origin/main") && (!u.r.Unlocked() || !u.e.LoadKey(u.r)) {
+			return "locked"
+		}
+		if !u.takeData() {
 			break
 		}
 		mark := u.dir + "/in-progress"

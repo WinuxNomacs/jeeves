@@ -2354,6 +2354,20 @@ t_a_scan_that_cannot_run_is_not_reported_as_a_secret() {
   check "and not that there may be a secret" bash -c '! grep -q "may be a secret" <<< "$1"' _ "$out"
 }
 
+t_a_background_push_does_not_merge_another_devices_encryption_into_a_locked_device() {
+  crypt_env; auto_env; device_b; as_b snap >/dev/null
+  as_b encrypt on >/dev/null && git -C "$W/repoB" push -q origin main 2>/dev/null
+  # This device adds only a new file (a memory), so a merge with the encrypted history would not conflict.
+  mkdir -p "$CLAUDE_HOME/projects/-proj/memory" && echo "a new fact" > "$CLAUDE_HOME/projects/-proj/memory/fact.md"
+  FAKE_CLAUDE_MODE=none auto_run
+  check "the memory is committed here" git -C "$R" cat-file -e main:hosts/testhost/projects/-proj/memory/fact.md
+  check "the encrypted history is not merged" [ ! -s "$R/recipient" ]
+  check "the rules are plain in the working tree" grep -q "^# Rules" "$R/home/CLAUDE.md"
+  check "the data repo is clean" [ -z "$(git -C "$R" status --porcelain)" ]
+  check "main does not hold origin/main" bash -c '! git -C "$1" merge-base --is-ancestor origin/main main' _ "$R"
+  check "the user is told to unlock" grep -q "another device encrypted the data repo.*run /jeeves:encryption" <<< "$(autobin --session-start)"
+}
+
 t_a_hung_background_child_is_stopped_at_the_deadline() {
   auto_env; FAKE_CLAUDE_MODE=hang
   start=$(date +%s)
@@ -3443,6 +3457,7 @@ run_test "an edit that removes or risks is set aside, not pushed" t_an_edit_that
 run_test "a secret in the edit is never pushed" t_a_secret_in_the_edit_is_never_pushed
 run_test "a secret already in the outgoing commits is not blamed on the background run" t_a_secret_already_in_the_outgoing_commits_is_not_blamed_on_the_run
 run_test "a background scan that cannot run is not reported as a secret, and the run keeps its commit" t_a_scan_that_cannot_run_is_not_reported_as_a_secret
+run_test "a background push does not merge another device's encryption into a locked device" t_a_background_push_does_not_merge_another_devices_encryption_into_a_locked_device
 run_test "a hung background child is stopped at the deadline" t_a_hung_background_child_is_stopped_at_the_deadline
 run_test "a failed background child backs off and reviews the same text later" t_a_failed_background_child_backs_off_and_reviews_the_same_text_later
 run_test "one background run at a time, and the user's run comes first" t_one_background_run_at_a_time_and_the_users_run_comes_first
