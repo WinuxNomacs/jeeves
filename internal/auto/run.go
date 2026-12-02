@@ -613,11 +613,11 @@ wait:
 }
 
 // overDeadline: the child ran out of time. The first time, the same text is reviewed again in an hour; the
-// second time in a row for the same text, it is skipped (each try spends up to the deadline's worth of
+// second time in a row from the same place in the same session (the text may have grown since), it is skipped (each try spends up to the deadline's worth of
 // plan usage, and would again every hour). Told either way.
 func (u *runner) overDeadline() {
 	mark := u.dir + "/over-deadline"
-	key := fmt.Sprintf("%s %d %d", u.sid, u.from, u.upTo)
+	key := fmt.Sprintf("%s %d", u.sid, u.from)
 	if strings.TrimSpace(firstLine(mark)) == key {
 		u.writeSession(u.sid, u.upTo, now())
 		os.Remove(mark)

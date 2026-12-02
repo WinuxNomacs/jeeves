@@ -34,10 +34,6 @@ func Excluded(p string) bool {
 	return false
 }
 
-// TrackedUnder lists the relative paths of tracked files under root, as lib.sh's tracked_under does: the
-// top-level files when they are files (a symlink to a file counts), and the regular files found in each
-// folder without following symlinks (a symlinked folder holds none, as `find <folder> -type f` gives).
-// A name with a line break is left out: the scripts read paths one per line, so they never see one whole.
 // LinkedDirs lists the shared folders under root, and folders inside them, that are links to a folder:
 // TrackedUnder does not follow them, so new files there are not shared (files already shared still sync,
 // as they are read through the link).
@@ -68,6 +64,10 @@ func LinkedDirs(root string) []string {
 	return out
 }
 
+// TrackedUnder lists the relative paths of tracked files under root, as lib.sh's tracked_under does: the
+// top-level files when they are files (a symlink to a file counts), and the regular files found in each
+// folder without following symlinks (a symlinked folder holds none, as `find <folder> -type f` gives).
+// A name with a line break is left out: the scripts read paths one per line, so they never see one whole.
 func TrackedUnder(root string) []string {
 	var out []string
 	for _, f := range TrackedFiles {

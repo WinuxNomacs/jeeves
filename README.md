@@ -256,7 +256,7 @@ The plugin's `bin/` is on the PATH of Claude's Bash tool, so Claude (or you, by 
 
 | Command | Direction | What it does |
 |---|---|---|
-| `jeeves-snapshot` | `~/.claude` → data repo | Fast-forwards `main` from its remote, copies changed shared files into `home/`, mirrors this device's memories into `hosts/<host>/`, commits on `main`. Never pushes. `--force [<path>...]` keeps the disk copy of a conflict; `--allow-delete <folder>` records a folder gone from `~/.claude`; `--replace-host` takes over a host name another machine used. |
+| `jeeves-snapshot` | `~/.claude` → data repo | Fast-forwards `main` from its remote, copies changed shared files into `home/`, mirrors this device's memories into `hosts/<host>/`, commits on `main`. Never pushes. `--force [<path>...]` keeps the disk copy of a conflict; `--allow-delete <folder>` records a folder gone from `~/.claude` (`memories`: a device with no memory folder left empties its backup); `--replace-host` takes over a host name another machine used. |
 | `jeeves-apply` | data repo → `~/.claude` | Installs shared files that changed in the data repo since this device last synced, from `main` only (not mid-merge, not with uncommitted files under `home/`). Never overwrites a file a session edited since then. `--force [<path>...]` installs the repo copy (of the named files, whatever their state), saving the disk copy first. A skill, agent or command in a version this device never had is held until `--accept <hash>:<path>` names that version; `--show` prints every incoming change with its diff and risk flags and installs nothing. |
 | `jeeves-restore [<host> [--memories]]` | data repo → `~/.claude` | Copies a device's backup onto this machine, saving replaced files under `.sync-state/overwritten/`. Without a host, prints this machine's host name and the hosts with a backup. |
 | `jeeves-cleanup <days>` | data repo → origin | Folds the history older than `<days>` days into one root commit (same files) and force-pushes `main` with a lease; `--dry-run <days>` only says what it would do; `--all` folds all of it (after encrypting); `--auto` is what the session-start hook runs. |
@@ -328,8 +328,9 @@ How the data stays whole:
 uncommitted changes (other than its own copies from a run that failed or was stopped, which it takes back
 even after the file changed again), it skips and says so.
 When `~/.claude` holds none of the shared files a device synced before (the folder moved or was emptied), it
-records nothing rather than delete them on every device; likewise, with `~/.claude/projects` gone it keeps
-the device's memory backup as it was. A deleted shared file is reported as such, by the
+records nothing rather than delete them on every device; likewise, with no memory folder left in `~/.claude/projects`
+(the folder moved or emptied; memories deleted one by one are taken) it keeps the device's memory backup as it was, until `jeeves-snapshot --allow-delete
+memories` confirms they were deleted on purpose. A deleted shared file is reported as such, by the
 snapshot that records it and by `jeeves-apply` on the other devices. It does not take a shared file whose name another system can't
 hold (characters Windows forbids such as `:` or `?`, a name ending in a dot or space, or two names that
 differ only in case), and says which and why; a folder or file renamed only in case is not recorded as a
