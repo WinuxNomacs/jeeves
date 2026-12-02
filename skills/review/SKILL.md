@@ -69,8 +69,8 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
 
 - **The user's firm rules change only with their agreement in this run.** Firm: the Security section; any
   rule recorded as the user's (a "(the user's decision, ...)" note, "the user said", the memories or history
-  showing they set it); any rule worded as an absolute ("never", "always", "every", "only", "from now on").
-  When unsure, treat a rule as firm and ask. Ask, discuss, and write only what they agreed to; a question
+  showing they set it); any rule worded as a constraint ("never", "always", "from now on"), the rules
+  `/jeeves:update` protects. When unsure, treat a rule as firm and ask. Ask, discuss, and write only what they agreed to; a question
   left unanswered leaves the rule as it is. Other rules you may revise, merge, move or remove on your own,
   as `/jeeves:update`'s curation does, and report it.
 - **Security:** propose wording that keeps or strengthens its protection. A change that makes a Security

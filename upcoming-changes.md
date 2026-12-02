@@ -2,8 +2,8 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Review text gaps (below, under "Review text gaps") · 2. Injection docs: threat model in the
-  README, plugin repo protection
+- **Up next:** 1. Injection docs: threat model in the README, plugin repo protection (docs only, the user's
+  choice 2026-12-02)
 - **The user's, any time:** submit the current release (2.0.2) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -1159,6 +1159,15 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Review text gaps** (2026-12-02, `fix/review-text-gaps`; `skills/update/SKILL.md` session review steps
+  1-5, `skills/review/SKILL.md` Rules). Found by the 2026-11-19 dry run: (1) a rule the session shows was
+  not followed is sharpened, not dropped; (2) change mode's default scope was already in place; (3) one
+  definition of a firm rule in both skills, update's ("never", "always", "from now on", the user's recorded
+  decision; the user's choice, matches `internal/auto/check.go`); (4) two protected rules that say the same
+  thing stay and are named for `/jeeves:review`, two that differ are asked; (5) an item drawn only from a
+  memory or the queue that reverses any existing rule is asked. From a dry run of the new text: sharpening
+  a protected rule only adds to it, and a constraint the user sets is written so it stays protected.
+
 - 0. Initial import: `~/.claude/CLAUDE.md` and `settings.json` recorded in `home/` on `main`
   (2026-11-16, commit `82dd02f`).
 - Sync scripts, tests and docs: `bin/snapshot`, `bin/apply`, `bin/lib.sh`; tests in `tests/run.sh`
@@ -1499,18 +1508,6 @@ Suite 105 passed (2026-11-19).
   new no-claude check failing there (its links to tools are copies in Git Bash; fixed in the test, manifest
   signed again, CI green). Tagged `v2.0.2` on 60abc15 by Claude (the user's word for this release), the
   tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
-
-## Review text gaps (found by the 2026-11-19 dry run; older text, not this phase's)
-
-1. Update's session review drops a lesson the files already state even when the session shows it was not
-   followed; change mode sharpens such a rule instead (step 3 should too).
-2. Update's step 2 has no default scope (change mode: global unless it names the project).
-3. The firm or protected rule differs: update protects "never", "always", "from now on" and recorded
-   decisions; review adds "every" and "only", so it may ask about procedural rules update rewords freely.
-4. Update step 3's "keeping every word of the protected one" is undefined when both merged rules are
-   protected.
-5. A memory that would reverse an unmarked rule the user likely set (a merge or branch policy) is rewritten
-   silently by update; it should be asked or left to `/jeeves:review`.
 
 ## Decisions (2026-11-16, with the user)
 
