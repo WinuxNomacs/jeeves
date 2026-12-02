@@ -1495,7 +1495,10 @@ Suite 105 passed (2026-11-19).
   project read from its folder rather than the hook input (Claude Code runs hooks in the session folder;
   not reproduced). Checks: syntax, `claude plugin validate`, `build-go.sh --check`, `go test`, the suite
   (194 passed, no skips), REHEARSAL OK from `v2.0.1`; Windows covered by CI's Windows job (the local Git Bash
-  run, about two hours, not run); signed manifest; CI on the release branch.
+  run, about two hours, not run); signed manifest; CI on the release branch, whose Windows job found the
+  new no-claude check failing there (its links to tools are copies in Git Bash; fixed in the test, manifest
+  signed again, CI green). Tagged `v2.0.2` on 60abc15 by Claude (the user's word for this release), the
+  tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
 
 ## Review text gaps (found by the 2026-11-19 dry run; older text, not this phase's)
 
