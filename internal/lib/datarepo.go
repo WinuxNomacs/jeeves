@@ -83,6 +83,16 @@ func FindDataRepo(e Env, a DataRepoArg, stderr io.Writer) (*Repo, error) {
 	} else if a.JeevesData == "" && option != "" {
 		told = true
 	}
+	// Claude Code 2.1.337 fills the option's manifest default (~/jeeves-data) into the skills when the
+	// option was never set, so the default can arrive as if given. With no data repo there it names
+	// nothing: the record wins, so a data repo set up elsewhere stays found.
+	if candidate != "" && filepath.Clean(candidate) == filepath.Clean(e.Home+"/"+DefaultDataRepoName) {
+		if _, err := os.Stat(candidate + "/.git"); err != nil {
+			if fi, err := os.Stat(e.pointerFile()); err == nil && fi.Mode().IsRegular() {
+				candidate, told, a.Given = "", false, false
+			}
+		}
+	}
 	if candidate == "" && !a.Given {
 		if fi, err := os.Stat(e.pointerFile()); err == nil && fi.Mode().IsRegular() {
 			if b, err := os.ReadFile(e.pointerFile()); err == nil {

@@ -2,11 +2,25 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** nothing planned; next from `new.md` or Later
+- **Up next:** 1. Bug: the option's default overrides the record (below) · then release 2.0.3
 - **The user's, any time:** submit the current release (2.0.2) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
+
+## Bug: the option's default overrides the record (found 2026-12-06)
+
+`/jeeves:update` in another session on this device stopped: "the data repo /home/winux/jeeves-data is not
+a git repository". The record (`~/.claude/jeeves/data-repo`) was intact. That session ran Claude Code
+2.1.337, which substituted the `data_repo` option's manifest default (`~/jeeves-data`) into the skill text
+of the inline-loaded checkout, so the skill ran `jeeves-status --data-repo "~/jeeves-data"` (seen in its
+transcript); `--data-repo` with a path wins over the record. Claude Code 2.1.304 here still leaves
+`${user_config.data_repo}` unfilled for `--plugin-dir` (probed headless, 2026-12-06). It hits released
+installs too: one that never set the option, with its data repo elsewhere than `~/jeeves-data`. Fixed on
+`fix/default-data-repo`: in `FindDataRepo` (`internal/lib/datarepo.go`), the default folder given by
+`--data-repo`, `JEEVES_DATA` or the option counts as none while it holds no git repo and a record exists.
+Tests: `TestTheDefaultFolderWithNoRepoGivesWayToTheRecord` (`internal/lib/small_test.go`) and the
+"gives way to the record" check in `t_no_data_repo`, each seen failing on the old code.
 
 ## Fixes from the 2026-12-02 review (the user's request: data integrity and user experience)
 
