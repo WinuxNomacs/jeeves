@@ -409,6 +409,10 @@ t_no_data_repo() {
   out=$(cd "$SCRATCH" && apply); rc=$?
   check "apply says the same" grep -q "run /jeeves:setup" <<< "$out"
   check "apply exit status 1" [ $rc = 1 ]
+  mkdir -p "$W/claude/jeeves"; echo "$R" > "$W/claude/jeeves/data-repo"
+  check "the default folder given with no repo there gives way to the record (Claude Code fills in the default)" grep -q "^datarepo	$R$" <<< "$(cd "$SCRATCH" && "$SRC/bin/jeeves-status" --data-repo "~/jeeves-data")"
+  check "and the record is kept" grep -qxF "$R" "$W/claude/jeeves/data-repo"
+  rm -f "$W/claude/jeeves/data-repo"
   git clone -q "$W/remote.git" "$W/jeeves-data" 2>/dev/null
   check "with no option set, the default ~/jeeves-data is used" grep -q "^datarepo	$W/jeeves-data$" <<< "$(cd "$SCRATCH" && "$SRC/bin/jeeves-status")"
   export JEEVES_DATA=$W/claude

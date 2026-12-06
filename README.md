@@ -366,7 +366,8 @@ The scripts find it, in this order: `$JEEVES_DATA` (or `--data-repo <path>` as a
 the plugin option `data_repo`; the data repo this device last used, recorded in `~/.claude/jeeves/data-repo`
 whenever a script is given one of the first two (the session-start hook sees the plugin option, so it keeps
 the record current); the git repo around the current folder, if it has a `home/` folder; `~/jeeves-data`, the
-option's default. Claude's Bash tool sees no plugin variables, so each skill passes the option once with
+option's default. The default given as a path (Claude Code fills it in when the option was never set)
+counts as none while no repo is there, so the record still wins. Claude's Bash tool sees no plugin variables, so each skill passes the option once with
 `--data-repo` and runs everything after it bare: a permission rule does not match past a `cd` outside the
 project or a `JEEVES_DATA=` prefix, so commands written that way would each ask for approval.
 
