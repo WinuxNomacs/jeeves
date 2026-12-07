@@ -302,7 +302,7 @@ case "$cmd" in
     sleep 5; s=0
     while [ -e "$D/home-a/.claude/jeeves/auto/run.lock" ] && [ $s -lt 1000 ]; do sleep 10; s=$((s + 10)); done
     [ ! -e "$D/home-a/.claude/jeeves/auto/run.lock" ] || die "the background run did not end in time"
-    J a jeeves-auto status | sed -n '/last runs/,$p' | sed -n 2p ;;
+    tail -1 "$D/home-a/.claude/jeeves/auto/log" 2>/dev/null ;;
 
   compare)
     # compare <old run> <new run>: the new run's permission denials that the old one did not have, with the
