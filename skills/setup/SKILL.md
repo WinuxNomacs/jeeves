@@ -8,6 +8,8 @@ argument-hint: "[git URL of an existing data repo]"
 disable-model-invocation: true
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-check *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow status)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow decline)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-github find)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-encrypt status)
@@ -169,6 +171,12 @@ When Claude Code's folder is not `~/.claude` (`CLAUDE_CONFIG_DIR` is set), write
 two leading slashes instead (`Edit(//<that folder>/plugins/**)`): a `~/` rule does not follow it. Say in
 one line what they do not cover: a script a session runs can still write there; the session-start check
 reports such a change. Options: "Add them" (recommended) and "Not now".
+
+Then run `jeeves-allow status`. If it says `allowrules missing`, offer the allow rules it printed (`rule`
+lines), for `permissions.allow` in the same file, keeping every rule there: they let Jeeves read and edit
+the data repo's shared files (its `home/`) without asking each time. Options: "Add them" (recommended)
+and "No, don't ask again" (`jeeves-allow decline`, so `/jeeves:update` does not offer them either). On a
+yes, add them with the Edit tool.
 
 Report in a few lines: where the data repo is (folder and GitHub repo), whether anything was restored, what
 the first sync merged or installed, and what happens from now on: a snapshot at every session start and after

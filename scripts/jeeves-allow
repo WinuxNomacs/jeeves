@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# jeeves-allow: whether the allow rules for the data repo are in settings.json; remembers a no.
+# launch.sh beside it runs the Go build from dist/ (the code: internal/allow/).
+# Its folder: from the path it was run by, or for a bare name (`bash jeeves-check`), the file bash ran: here,
+# or found on the PATH. Never a folder relative to wherever the caller stands.
+case "$0" in
+  */*) jeeves_bin=${0%/*} ;;
+  *) if [ -f "$0" ]; then jeeves_bin=.
+     else jeeves_bin=$(type -P -- "$0"); jeeves_bin=${jeeves_bin%/*}; fi ;;
+esac
+[ -n "$jeeves_bin" ] || { echo "jeeves-allow: cannot find its own folder" >&2; exit 1; }
+. "$jeeves_bin/launch.sh" allow "$@"

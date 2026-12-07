@@ -18,6 +18,8 @@ allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto queue)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto queue clear *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow status)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow decline)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot --no-pull)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot --force:*)
@@ -278,6 +280,14 @@ repo is not a git repository, stop and tell the user to run `/jeeves:setup` (aft
 `data_repo` if it is empty). Never clone or create the data repo here: setup also offers to restore another
 machine's backup, which only it can do before the first sync. Otherwise go on: that command also records
 the data repo for this device, so later commands find it on their own.
+When the user ran this skill (not in Auto mode), run `jeeves-allow status`. Only if it says `allowrules missing`,
+offer once on this device (AskUserQuestion, together with this run's other questions): allow rules that let
+Jeeves read and edit the data repo's shared files without asking each time, the `rule` lines it printed,
+added to `permissions.allow` in the user's settings (`~/.claude/settings.json`, or `settings.json` in
+`CLAUDE_CONFIG_DIR` when that is set), keeping every rule already there. Options: "Add them"
+(recommended: they cover only the data repo's `home/`) and "No, don't ask again" (`jeeves-allow decline`).
+On a yes, add them with the Edit tool (the user sees the change). `present`, `declined` or `unreadable`:
+say nothing.
 Read the data repo's history with `jeeves-git <arguments>`, which only reads (`log`, `show`, `diff`,
 `status`, `cat-file`, `ls-files` and the like); change it only through `jeeves-commit`, `jeeves-merge`,
 `jeeves-revert` and `jeeves-push`, which check what they are given: `jeeves-commit [--branch

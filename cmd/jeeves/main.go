@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/WinuxNomacs/jeeves/internal/allow"
 	"github.com/WinuxNomacs/jeeves/internal/apply"
 	"github.com/WinuxNomacs/jeeves/internal/auto"
 	"github.com/WinuxNomacs/jeeves/internal/check"
@@ -34,6 +35,7 @@ import (
 
 // commands maps each subcommand to its Run.
 var commands = map[string]func(lib.Env, []string, io.Writer, io.Writer) int{
+	"allow":        allow.Run,
 	"apply":        apply.Run,
 	"auto":         auto.Run,
 	"check":        check.Run,

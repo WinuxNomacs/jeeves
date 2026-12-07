@@ -400,6 +400,31 @@ t_data_repo_is_remembered_for_bare_commands() {
   check "jeeves-git sees a file the user's global ignore list names, as jeeves-status does" grep -q "home/notes.md" <<< "$(cd "$SCRATCH" && GIT_CONFIG_GLOBAL=$W/gitconfig "$SRC/scripts/jeeves-git" --data-repo "$R" status --porcelain)"
 }
 
+t_allow_rules() {
+  al() { "$SRC/scripts/jeeves-allow" "$@"; }
+  rd=$(cd "$W/repo" && pwd)
+  case "$OSTYPE" in msys*|cygwin*) rd=$(cygpath -u "$rd") ;; esac
+  out=$(al status)
+  check "with settings.json allowing nothing: missing" grep -qx "allowrules	missing" <<< "$out"
+  check "the read rule names the data repo's home/ by its absolute path" grep -qxF "rule	Read(/$rd/home/**)" <<< "$out"
+  check "and the edit rule the same" grep -qxF "rule	Edit(/$rd/home/**)" <<< "$out"
+  printf '{"permissions":{"allow":["Read(/%s/home/**)"]}}\n' "$rd" > "$W/claude/settings.json"
+  check "one rule of two: still missing" grep -qx "allowrules	missing" <<< "$(al status)"
+  printf '{"model":"x","permissions":{"allow":["Bash(ls)","Read(/%s/home/**)","Edit(/%s/home/**)"]}}\n' "$rd" "$rd" > "$W/claude/settings.json"
+  check "both rules among others: present" grep -qx "allowrules	present" <<< "$(al status)"
+  echo '{"a":1}' > "$W/claude/settings.json"
+  check "decline says it is noted" grep -q "not offered again" <<< "$(al decline)"
+  check "then: declined" grep -qx "allowrules	declined" <<< "$(al status)"
+  git clone -q "$W/remote.git" "$W/moved" 2>/dev/null
+  check "a data repo moved elsewhere is offered again" grep -qx "allowrules	missing" <<< "$(JEEVES_DATA=$W/moved al status)"
+  rm -f "$W/claude/settings.json"
+  check "no settings.json at all: declined still (the no is remembered)" grep -qx "allowrules	declined" <<< "$(al status)"
+  echo '{"permissions":' > "$W/claude/settings.json"
+  check "a settings.json that does not parse: unreadable, so nothing is offered" grep -qx "allowrules	unreadable" <<< "$(al status)"
+  al bogus 2>/dev/null; check "an unknown argument: exit 2" [ $? = 2 ]
+  check "status changes nothing" [ "$(cat "$W/claude/settings.json")" = '{"permissions":' ]
+}
+
 t_no_data_repo() {
   unset JEEVES_DATA; export HOME=$W
   out=$(cd "$SCRATCH" && snap); rc=$?
@@ -3437,6 +3462,7 @@ run_test "the data repo is found from the current folder inside it" t_folder_fin
 run_test "a data repo given once by --data-repo or the plugin option is found by later bare commands and jeeves-git" t_data_repo_is_remembered_for_bare_commands
 run_test "a project with a home/ folder is not taken for the data repo" t_a_project_with_a_home_folder_is_not_taken_for_the_data_repo
 run_test "without a data repo, the scripts point to /jeeves:setup, hook mode exits 0, and ~/jeeves-data is the default" t_no_data_repo
+run_test "jeeves-allow says whether the data repo's allow rules are in settings.json and remembers a no" t_allow_rules
 run_test "the edit hook snapshots after an edit to the global CLAUDE.md" t_edit_hook_snapshots_claude_md
 run_test "the edit hook ignores edits to other files" t_edit_hook_ignores_other_files
 run_test "the edit hook's systemMessage is valid JSON" t_edit_hook_escapes_json
