@@ -279,7 +279,7 @@ bare `jeeves-` name is no longer used and can be removed.
 | `jeeves-push [--accept '<place>'...]` | data repo → origin | Pushes `main`, never forced, from a clean `main`, only after the secrets check (`jeeves-scan`) and the risk check (`jeeves-risk`) pass over what it sends; a finding or flag you have looked at and agreed to is named with `--accept`, as the check printed its place. |
 | `jeeves-verify` | (read-only) | Checks the plugin's files against its signed `MANIFEST` and the release key recorded at setup; lists every changed, missing or added file. `--trust` records the release key on first setup; `--hook` prints only a difference (the session-start check). |
 | `jeeves-risk` | (read-only) | Flags lines a push would add under `home/` that could make a session run outside code, gain permissions or hooks, or obey text it reads; lists file, line, commit and the kind of risk. |
-| `jeeves-scan` | (read-only) | Looks for secrets (private keys, API keys and tokens, password assignments) in each commit a push would send, so one a later commit removed is still caught; lists file, line and commit, never the value. |
+| `jeeves-scan` | (read-only) | Looks for secrets (private keys; Anthropic, OpenAI, Google, AWS, Stripe, GitHub, GitLab, Slack and npm keys and tokens; JSON web tokens; passwords in URLs; password assignments) in each commit a push would send, so one a later commit removed is still caught; lists file, line and commit, never the value. |
 
 Each device keeps a gitignored record (`.sync-state/` in the data repo) of the file hashes at its last sync.
 This lets the scripts tell "this device changed it" from "the repo changed it". If both changed, they report a

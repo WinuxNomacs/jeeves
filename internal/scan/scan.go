@@ -25,6 +25,14 @@ var kinds = []struct {
 	{"GitHub token", regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}`)},
 	{"AWS access key", regexp.MustCompile(`A(KIA|SIA)[0-9A-Z]{16}`)},
 	{"Slack token", regexp.MustCompile(`xox[abprs]-[A-Za-z0-9-]{10,}`)},
+	{"OpenAI API key", regexp.MustCompile(`sk-(proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{40,}`)},
+	{"Google API key", regexp.MustCompile(`AIza[0-9A-Za-z_-]{35}`)},
+	{"Stripe live key", regexp.MustCompile(`[rs]k_live_[0-9A-Za-z]{20,}`)},
+	{"GitLab token", regexp.MustCompile(`glpat-[0-9A-Za-z_-]{20,}`)},
+	{"npm token", regexp.MustCompile(`npm_[A-Za-z0-9]{36}`)},
+	{"JSON web token", regexp.MustCompile(`eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`)},
+	// A password in a URL; a placeholder (<pass>, $PASS, ${PASS}) is not one.
+	{"password in a URL", regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^/[:space:]:@<>${}]+:[^/[:space:]@<>${}]{3,}@`)},
 	// Not a secret, but an unfinished merge would reach every device.
 	{"conflict marker (an unfinished merge)", regexp.MustCompile(`^(<<<<<<<|>>>>>>>)( |$)`)},
 	{"key, token, secret or password value", regexp.MustCompile(`(?i)(api[_-]?key|access[_-]?key|token|secret|passw(or)?d)["']?[[:space:]]*[:=][[:space:]]*["']?[A-Za-z0-9_./+=-]{16,}`)},
