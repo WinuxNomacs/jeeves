@@ -2,9 +2,9 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Release 2.1.0: the upgrade smoke test from 2.0.3 on the signed release branch (the user
-  asked for it for this release; the scratch folder with 2.0.3 state and baselines is ready), then the
-  user's live check on Windows (below, "Commands out of bin/", "Windows checks for 2.1.0")
+- **Up next:** 1. Pre-release review fixes (below, "Pre-release review 2026-12-07": every verified finding,
+  the user's decision) · 2. Release 2.1.0: the upgrade smoke test from 2.0.3 on the signed release branch
+  (the user asked for it), then the user's live check on Windows (below, "Windows checks for 2.1.0")
 - **The user's, any time:** submit the current release (2.0.3) in the Anthropic portal (blocked by the `bin/` warning until "Commands out of bin/") (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -152,6 +152,68 @@ is given explicitly (`--config data_repo=<scratch>`), with a scratch bare remote
 again); GitHub unreachable (stop before installing); a scratch worker left running (killed by PID in
 cleanup); the guard finding a change (stop at once, report, touch nothing more); usage limits (stop,
 report how far it got; a rerun starts from step 2).
+
+## Pre-release review 2026-12-07
+
+Five independent reviewers (changes since 2.0.3; sync and data integrity; encryption and secrets; unattended
+code; skill flows) plus Claude's own pass; each finding verified before it was listed. **The user's
+decisions (2026-12-07):** fix every verified finding before 2.1.0, each on its own branch with a test that
+fails before the fix; the allow-rule offer becomes **read only** (`Read(//<data repo>/home/**)`, saying it
+covers every session): an Edit rule in `settings.json` would let any session, one misled by planted text
+included, change the shared `home/CLAUDE.md` unasked.
+
+Confirmed by running (in scratch folders, the shipped build):
+1. **Encryption downgrade by a push** (in 2.0.x): a commit that removes `recipient` and `identity.age` and
+   sets `* -text` is fast-forwarded; the next snapshot stores edits in plain text and `jeeves-scan` passes
+   them (`scan.go:53` checks only `EncryptedAt("main")`). Fix: a sticky local "encrypted" marker in
+   `.git/jeeves`; refuse an `origin/main` that drops encryption; scan's plain check by the marker too.
+2. **A dangling `CLAUDE.md` link deletes it on every device** (in 2.0.x; when another shared file exists):
+   `lib.HashOf` gives `-` for a broken link. Fix: a link whose target is missing is held, never a deletion.
+3. **A skill folder with its own `.gitignore` or `.git` blocks every snapshot** (in 2.0.x), leaving stray
+   files in `home/`. Fix: `TrackedUnder` skips `.git/` folders and `.gitignore` files (and says so).
+4. **`status.showUntrackedFiles=no` lets a snapshot commit a stray file** (in 2.0.x). Fix: pin
+   `--untracked-files=all` in the dirty checks (snapshot, status).
+5. **Allow rules hold in every session** (new in 2.1): the user's decision above.
+
+Read in code (a reviewer reproduced it):
+6. Background edit check bypassed by a NUL (`check.go:220`: no `--text`; `control` skips `\x00`; git's
+   errors ignored). Fix: `--text`, `\x00` in `control`, fail closed.
+7. A kill (or a failed record write) between the commit and the sync record gives a false conflict
+   (`snapshot.go:782-788`). Fix: keep the journal until the record is written; recover the record.
+
+Read in code:
+8. Worker deadline signals the child alone: orphan git processes, the lock left (`serve.go:157`,
+   `proc_unix.go:46`). Fix: the child in its own process group, the group signalled.
+9. Hooks can exit non-zero when the worker's child fails (`call.go:76`), and `--hook-stop` has no
+   `recover`. Fix: hook callers always 0; `recover` in hook entry points.
+10. The run lock can go stale before the child starts (`run.go:133,548`); `cleanup` removes another run's
+    records. Fix: refresh right before `StartContained`; remove only its own records.
+11. The background child's tools are limited by a deny list; `--tools` (both 2.1.304 and 2.1.337) is an
+    allow list. Fix: `--tools Read,Edit,Write` (and what the run needs), checked headless.
+12. Smoke test `cleanup`/`close` signal PIDs without checking they are theirs. Fix: the environment check.
+13. `/jeeves:cleanup` tells the session to run a pipe (`cleanup/SKILL.md:76`). Fix: no pipe.
+14. `Bash(git add -- *)`, `Bash(git commit -m *)` in update and review match `git add -- .` and `--amend`.
+    Fix: rules for the CLAUDE.md paths only.
+15. Setup names `~/.claude/settings.json` even with `CLAUDE_CONFIG_DIR`, and offers the allow rule after
+    the first sync. Fix: name the file as update does; offer before the first sync.
+16. `time-status.sh` still runs `bin/`.
+17. Scan misses common token formats (`sk-`/`sk-proj-`, `AIza`, `sk_live_`, `glpat-`, `npm_`, JWT,
+    `https://user:pass@`). Fix: add them, with tests.
+18. `IsAge` checks only the header shape (`agecrypt.go:22`). Fix: with the key loaded, clean and scan
+    require that it decrypts.
+19. `jeeves-verify` skips the file check when `ssh-keygen` lacks `-Y` (`jeeves-verify:84`). Fix: hash the
+    files anyway; only the signature check needs `-Y`.
+20. The key is in the environment of git's children: `commit.gpgsign=true` hands it to the user's gpg.
+    Fix: `-c commit.gpgsign=false` on Jeeves's commits; drop `JEEVES_AGE_KEY` from git children where git
+    does not need it.
+21. Memory reads (`jeeves-memories list` paths under `~/.claude/projects/*/memory/`) ask each time in
+    update and review. Fix: `Read(~/.claude/projects/*/memory/**)` in both.
+22. `/jeeves:review` does not hold background runs (`jeeves-auto hold`/`release`), as update does.
+23. Smoke guard watches `$HOME/.claude` even when the real config uses `CLAUDE_CONFIG_DIR`.
+
+Dropped after checking: "a rule ending in ` *` does not match the bare command" (probed headless
+2026-12-07: it matches). Design limits kept, already disclosed: incoming `home/CLAUDE.md` is not held;
+risk patterns are heuristics; a background run's additions are not line-capped (noted for a later look).
 
 ## Windows checks for 2.1.0 (for the user's live check)
 
