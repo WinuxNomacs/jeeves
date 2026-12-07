@@ -1479,6 +1479,35 @@ t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next() {
   check "and still stops the snapshot" grep -q "has uncommitted changes" <<< "$out"
 }
 
+t_a_snapshot_killed_after_its_commit_has_its_record_written_by_the_next() {
+  snap >/dev/null
+  # What a snapshot killed between its commit and the sync record leaves: the commit, the journal, the old record.
+  echo "rules v2" > "$W/claude/CLAUDE.md"; cp "$W/claude/CLAUDE.md" "$R/home/CLAUDE.md"
+  git -C "$R" -c core.autocrlf=false add home/CLAUDE.md && git -C "$R" -c core.autocrlf=false commit -q -m "snapshot(testhost): CLAUDE.md"
+  mkdir -p "$R/.git/jeeves"; printf '%s\tCLAUDE.md\n' "$(git hash-object "$R/home/CLAUDE.md")" > "$R/.git/jeeves/snapshot-copies"
+  echo "rules v3" > "$W/claude/CLAUDE.md"
+  out=$(snap)
+  check "the next edit is recorded, not taken for a conflict" grep -q "committed CLAUDE.md" <<< "$out"
+  check "no conflict is reported" bash -c '! grep -qi "conflict" <<< "$1"' _ "$out"
+  check "the repo holds it" grep -q "rules v3" "$R/home/CLAUDE.md"
+  check "the journal is gone" [ ! -e "$R/.git/jeeves/snapshot-copies" ]
+}
+
+t_a_snapshot_keeps_its_journal_when_the_record_cannot_be_written() {
+  snap >/dev/null
+  echo "rules v2" > "$W/claude/CLAUDE.md"
+  mkdir "$R/.sync-state/hashes.tmp"; : > "$R/.sync-state/hashes.tmp/x" # the record's new copy cannot be written
+  out=$(snap)
+  rm -r "$R/.sync-state/hashes.tmp"
+  check "the commit is made" grep -q "committed CLAUDE.md" <<< "$out"
+  check "says the record was not updated" grep -q "could not update the sync record" <<< "$out"
+  check "the journal stays for the next run" [ -s "$R/.git/jeeves/snapshot-copies" ]
+  echo "rules v3" > "$W/claude/CLAUDE.md"
+  out=$(snap)
+  check "the next run records the next edit, not a conflict" grep -q "committed CLAUDE.md" <<< "$out"
+  check "and drops the journal" [ ! -e "$R/.git/jeeves/snapshot-copies" ]
+}
+
 t_a_snapshot_journals_a_copy_before_making_it() {
   snap >/dev/null
   echo "rules v2" > "$W/claude/CLAUDE.md"
@@ -3600,6 +3629,8 @@ run_test "after another device cleans up, snapshot switches to the new history a
 run_test "after another device cleans up, a file both changed is a conflict with the right base" t_other_device_switch_reports_a_conflict_when_both_changed
 run_test "after another device cleans up, a switch after an earlier fetch takes its change instead of committing the old copy back" t_other_device_switch_after_an_earlier_fetch_takes_its_change
 run_test "a snapshot killed between copying and committing is taken back by the next one, even after a later edit" t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next
+run_test "a snapshot killed after its commit has its sync record written by the next one" t_a_snapshot_killed_after_its_commit_has_its_record_written_by_the_next
+run_test "a snapshot keeps its journal when the sync record cannot be written" t_a_snapshot_keeps_its_journal_when_the_record_cannot_be_written
 run_test "a folder renamed only in case is not recorded as a deletion, and says so" t_a_case_only_rename_is_not_recorded_as_a_deletion
 run_test "a snapshot journals a copy before making it" t_a_snapshot_journals_a_copy_before_making_it
 run_test "a ~/.claude/projects with no memory folders keeps the memory backup until the user empties it" t_a_missing_projects_folder_keeps_the_memory_backup

@@ -489,8 +489,9 @@ func (s *run) changed(paths ...string) []string {
 }
 
 // copiesFile journals each change a snapshot makes in home/ before its commit ("<hash>\t<path>", "-" for a
-// removal), so a run killed between the two (the worker's deadline, a power cut) can be taken back by the
-// next one even after the file changed again on disk. Inside .git: never tracked, never synced.
+// removal), kept until the sync record is written, so a run killed between the copy and the commit (the
+// worker's deadline, a power cut) can be taken back by the next one even after the file changed again on
+// disk, and one killed after the commit has its record written by the next one. Inside .git: never tracked, never synced.
 func (s *run) copiesFile() string { return s.r.CryptDir + "/snapshot-copies" }
 
 func (s *run) journal(p, h string) bool {
@@ -505,9 +506,10 @@ func (s *run) journal(p, h string) bool {
 	return f.Close() == nil && werr == nil
 }
 
-// recoverCopies takes back what a killed snapshot left in home/: each journaled file still exactly as it
-// copied it (or still removed) goes back to the last commit. A file changed since (a merge being resolved
-// by hand) is left as it is.
+// recoverCopies finishes what a killed snapshot left: each journaled file still exactly as it copied it (or
+// still removed) is either committed already, so its sync record is written (left unwritten, the next
+// change on either side would read as a conflict), or not, so it goes back to the last commit. A file
+// changed since (a merge being resolved by hand) is left as it is.
 func (s *run) recoverCopies() {
 	r := s.r
 	b, err := os.ReadFile(s.copiesFile())
@@ -532,7 +534,14 @@ func (s *run) recoverCopies() {
 		if now != h {
 			continue
 		}
-		if r.GitQuiet("cat-file", "-e", "HEAD:home/"+p) == nil {
+		inHead := r.GitQuiet("cat-file", "-e", "HEAD:home/"+p) == nil
+		if (h == "-" && !inHead) || (h != "-" && inHead && r.GitQuiet("diff", "--quiet", "HEAD", "--", "home/"+p) == nil) {
+			if r.SetBase(p, h, repo) != nil {
+				return // the journal stays for the next run
+			}
+			continue
+		}
+		if inHead {
 			r.GitQuiet("checkout", "-q", "HEAD", "--", "home/"+p)
 		} else if h != "-" {
 			r.GitQuiet("rm", "-q", "--cached", "--ignore-unmatch", "--", "home/"+p)
@@ -783,12 +792,17 @@ func (s *run) record() int {
 			s.say("deleted from the shared files, so from every device at its next sync: %s", strings.Join(deleted, " "))
 		}
 	}
-	os.Remove(s.copiesFile()) // committed, or nothing to commit: nothing left to take back
 	// The base is what was copied and committed, never the disk file as it is now (it may have changed since).
+	recorded := true
 	for _, t := range took {
 		if r.SetBase(t.path, t.hash, r.HomeCopy+"/"+t.path) != nil {
-			s.say("could not update the sync record (disk full?); the next snapshot will try again")
+			recorded = false
 		}
+	}
+	if recorded {
+		os.Remove(s.copiesFile()) // committed and recorded: nothing left to take back or record
+	} else {
+		s.say("could not update the sync record (disk full?); the next snapshot will try again")
 	}
 	r.KeepBases()
 
