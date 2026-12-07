@@ -234,6 +234,18 @@ func firstLine(p string) string {
 	return l
 }
 
+// hookSafe runs a hook so that it exits 0 even if it panics: a Stop hook that exits 2 blocks the stop and
+// hands Claude the trace as its next input.
+func hookSafe(f func() int) (rc int) {
+	defer func() {
+		if recover() != nil {
+			rc = 0
+		}
+	}()
+	f()
+	return 0
+}
+
 // Run is jeeves-auto.
 func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 	s := newState(e, stdout, stderr)
@@ -243,9 +255,9 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 	}
 	switch cmd {
 	case "--hook-stop":
-		return s.hookStop(os.Stdin)
+		return hookSafe(func() int { return s.hookStop(os.Stdin) })
 	case "--session-start":
-		return s.sessionStart()
+		return hookSafe(s.sessionStart)
 	case "--watch":
 		return watch(args[1:])
 	case "run":

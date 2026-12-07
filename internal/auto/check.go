@@ -1,6 +1,7 @@
 package auto
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -25,7 +26,7 @@ var (
 	blankLine = regexp.MustCompile(`^` + sp + `*$`)
 	ruleLine  = regexp.MustCompile(`^[ \t\n\v\f\r]*- `)
 	// Control characters other than tab, line feed and carriage return.
-	control = regexp.MustCompile(`[\x01-\x08\x0b\x0c\x0e-\x1f]`)
+	control = regexp.MustCompile(`[\x00-\x08\x0b\x0c\x0e-\x1f]`)
 )
 
 // level is a heading's level (the number of #), 0 for a line that is not a heading.
@@ -216,12 +217,14 @@ func countRules(s string) int {
 // replaced counts the lines the edit removes, hunk by hunk (a removed rule shows as "-- ..."), with removal
 // true when a hunk removes more lines than it adds (a rule dropped here and another added elsewhere does not
 // pass for a revision).
-func replaced(oldFile, newFile string) (n int, removal bool) {
-	out, _ := exec.Command("git", "diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--", oldFile, newFile).Output()
+// ok is false when git gave no hunks for files that differ (git failed, or took them for binary): the check
+// then fails closed.
+func replaced(oldFile, newFile string) (n int, removal, ok bool) {
+	out, _ := exec.Command("git", "diff", "--no-index", "--text", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--", oldFile, newFile).Output()
 	hunk := false
 	for _, l := range strings.Split(string(out), "\n") {
 		if strings.HasPrefix(l, "@@") {
-			hunk = true
+			hunk, ok = true, true
 			f := strings.Fields(l)
 			if len(f) >= 3 && hunkCount(f[1]) > hunkCount(f[2]) {
 				removal = true
@@ -267,7 +270,10 @@ func checkEdit(oldFile, newFile string) string {
 	if countRules(string(nb)) < countRules(string(ob)) {
 		return "a rule was removed (removals wait for the user's /jeeves:update)"
 	}
-	n, removal := replaced(oldFile, newFile)
+	n, removal, ok := replaced(oldFile, newFile)
+	if !ok && !bytes.Equal(ob, nb) {
+		return "the edit could not be compared with the rules before it"
+	}
 	if removal {
 		return "a rule was removed (removals wait for the user's /jeeves:update)"
 	}

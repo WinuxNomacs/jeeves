@@ -49,6 +49,7 @@ type runner struct {
 	r       *lib.Repo
 	run     string // the run folder (native path)
 	child   *exec.Cmd
+	childID int // the PID this run wrote into dir/child (0 before), so cleanup removes only its own record
 	box     *proc.Contained
 	done    *proc.Waited
 	watch   *exec.Cmd
@@ -77,11 +78,17 @@ func (u *runner) cleanup() {
 		u.child, u.box = nil, nil
 	}
 	u.stopWatch()
+	// The records name this run only while no later run has taken the lock over (a stale lock after a sleep):
+	// another run's records are left for it.
 	if u.run != "" {
+		if lib.NativePath(firstLine(u.dir+"/run-dir")) == u.run {
+			os.Remove(u.dir + "/run-dir")
+		}
 		os.RemoveAll(u.run)
 	}
-	os.Remove(u.dir + "/run-dir")
-	os.Remove(u.dir + "/child")
+	if f := strings.Fields(firstLine(u.dir + "/child")); u.childID != 0 && len(f) > 0 && f[0] == strconv.Itoa(u.childID) {
+		os.Remove(u.dir + "/child")
+	}
 	if u.dataLk != nil {
 		u.dataLk.Release()
 		u.dataLk = nil
@@ -523,7 +530,9 @@ func (u *runner) runChild(run string) (use, ms, turns string, ok bool) {
 	if model != "" {
 		args = append(args, "--model", model)
 	}
-	args = append(args, "--permission-mode", "dontAsk", "--strict-mcp-config",
+	// --tools: only these built-in tools exist for the child (an allow list; the deny list below stays as a
+	// second layer). --strict-mcp-config also keeps out claude.ai connectors (Claude Code's own note).
+	args = append(args, "--tools", "Read,Edit,Write", "--permission-mode", "dontAsk", "--strict-mcp-config",
 		"--no-session-persistence", "--max-turns", "40", "--output-format", "json",
 		"--allowedTools", "Read(/"+runR+"/**)", "Edit(/"+runR+"/edit/**)", "Write(/"+runR+"/out/**)", "Edit(/"+runR+"/out/**)",
 		"--disallowedTools", "Bash", "WebFetch", "WebSearch", "Agent", "NotebookEdit")
@@ -537,6 +546,9 @@ func (u *runner) runChild(run string) (use, ms, turns string, ok bool) {
 	}
 	defer res.Close()
 	c.Stdout = res
+	// The lock's clock restarts here: the steps before (a snapshot behind other requests) may have taken long
+	// enough that another Stop hook would think this run stale and take its lock while the child works.
+	u.refreshRunLock()
 	box, err := proc.StartContained(c)
 	if err != nil {
 		u.backoff(3600)
@@ -547,6 +559,7 @@ func (u *runner) runChild(run string) (use, ms, turns string, ok bool) {
 	u.with(func() { u.child, u.box, u.done = c, box, proc.Wait(c) })
 	end := now() + u.deadline
 	os.WriteFile(u.dir+"/child", []byte(fmt.Sprintf("%d %d %s\n", c.Process.Pid, now(), lib.ShellPath(run))), 0o600)
+	u.with(func() { u.childID = c.Process.Pid })
 	// A watchdog beside the child (Unix): if this supervisor dies without cleaning up, or a minute past the
 	// deadline, it stops the child. Without one a killed supervisor would leave the child running
 	// unsupervised, so a child it cannot watch does not go on.
