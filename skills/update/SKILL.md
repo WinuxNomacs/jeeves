@@ -12,6 +12,7 @@ description: >-
 argument-hint: "[change to make, or nothing to sync]"
 allowed-tools:
   - Read(~/.claude/CLAUDE.md)
+  - Read(~/.claude/projects/*/memory/**)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto hold)
@@ -46,8 +47,10 @@ allowed-tools:
   - Bash(git rev-parse --show-toplevel)
   - Bash(git switch -c claude-md/*)
   - Bash(git switch -)
-  - Bash(git add -- *)
-  - Bash(git commit -m *)
+  - Bash(git add -- CLAUDE.md)
+  - Bash(git add -- .claude/CLAUDE.md)
+  - Bash(git commit -m * -- CLAUDE.md)
+  - Bash(git commit -m * -- .claude/CLAUDE.md)
   - Bash(git merge --no-ff claude-md/*)
   - Bash(git branch -d claude-md/*)
 ---
@@ -282,12 +285,13 @@ repo is not a git repository, stop and tell the user to run `/jeeves:setup` (aft
 machine's backup, which only it can do before the first sync. Otherwise go on: that command also records
 the data repo for this device, so later commands find it on their own.
 When the user ran this skill (not in Auto mode), run `jeeves-allow status`. Only if it says `allowrules missing`,
-offer once on this device (AskUserQuestion, together with this run's other questions): allow rules that let
-Jeeves read and edit the data repo's shared files without asking each time, the `rule` lines it printed,
-added to `permissions.allow` in the user's settings (`~/.claude/settings.json`, or `settings.json` in
-`CLAUDE_CONFIG_DIR` when that is set), keeping every rule already there. Options: "Add them"
-(recommended: they cover only the data repo's `home/`) and "No, don't ask again" (`jeeves-allow decline`).
-On a yes, add them with the Edit tool (the user sees the change). `present`, `declined` or `unreadable`:
+offer once on this device (AskUserQuestion, together with this run's other questions): the allow rule it
+printed (the `rule` line), added to `permissions.allow` in the user's settings (`~/.claude/settings.json`, or
+`settings.json` in `CLAUDE_CONFIG_DIR` when that is set), keeping every rule already there. Say plainly what
+it does: every session, not only Jeeves, may then read the data repo's shared files (its `home/`) without
+asking; nothing is allowed to edit them. Options: "Add it" (recommended: reading only, and only the data
+repo's `home/`) and "No, don't ask again" (`jeeves-allow decline`). On a yes, add it with the Edit tool (the
+user sees the change). `present`, `declined` or `unreadable`:
 say nothing.
 Read the data repo's history with `jeeves-git <arguments>`, which only reads (`log`, `show`, `diff`,
 `status`, `cat-file`, `ls-files` and the like); change it only through `jeeves-commit`, `jeeves-merge`,

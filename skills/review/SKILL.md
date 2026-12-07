@@ -9,8 +9,11 @@ argument-hint: "[a rule or concern to start from, or nothing]"
 disable-model-invocation: true
 allowed-tools:
   - Read(~/.claude/CLAUDE.md)
+  - Read(~/.claude/projects/*/memory/**)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto hold)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto release)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot --no-pull)
@@ -37,8 +40,10 @@ allowed-tools:
   - Bash(git rev-parse --show-toplevel)
   - Bash(git switch -c claude-md/*)
   - Bash(git switch -)
-  - Bash(git add -- *)
-  - Bash(git commit -m *)
+  - Bash(git add -- CLAUDE.md)
+  - Bash(git add -- .claude/CLAUDE.md)
+  - Bash(git commit -m * -- CLAUDE.md)
+  - Bash(git commit -m * -- .claude/CLAUDE.md)
   - Bash(git merge --no-ff claude-md/*)
   - Bash(git branch -d claude-md/*)
 ---
@@ -122,7 +127,14 @@ in one line what to install, then go on. If it says not set up (a device set up 
 `jeeves-verify --trust` once: it records the release key and prints its fingerprint; show the fingerprint and
 ask the user to compare it with the README's (`https://github.com/WinuxNomacs/jeeves#verifying-the-plugin`),
 then go on. If it says the key differs from the one trusted, stop and show its message. Otherwise (verified, a
-development checkout, or a version without a release key) go on without mentioning it. Note the session's project first: `git rev-parse --show-toplevel` in the session's working folder (outside
+development checkout, or a version without a release key) go on without mentioning it.
+
+Then `jeeves-auto hold`: a background update on this device finishes first (it waits up to two minutes);
+if it says one is still at work, tell the user to try again in a few minutes, and stop. On every way this run
+ends from here, stopped early included, run `jeeves-auto release` last (holds nest: the update skill's own
+hold and release, when step 1 starts it, leave this run's hold in place).
+
+Note the session's project first: `git rev-parse --show-toplevel` in the session's working folder (outside
 a git repo there is no project part). Then `jeeves-status --data-repo "${user_config.data_repo}"`. If the
 device is locked, stop and point the user to `/jeeves:encryption`; if it says Jeeves is not set up on this machine yet (or that its data repo is no longer recorded) or it is not a git
 repository, point them to `/jeeves:setup`. From here on, run each `jeeves-` command by its path, alone and git in the data

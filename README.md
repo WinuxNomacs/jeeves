@@ -265,7 +265,7 @@ bare `jeeves-` name is no longer used and can be removed.
 | `jeeves-restore [<host> [--memories]]` | data repo → `~/.claude` | Copies a device's backup onto this machine, saving replaced files under `.sync-state/overwritten/`. Without a host, prints this machine's host name and the hosts with a backup. |
 | `jeeves-cleanup <days>` | data repo → origin | Folds the history older than `<days>` days into one root commit (same files) and force-pushes `main` with a lease; `--dry-run <days>` only says what it would do; `--all` folds all of it (after encrypting); `--auto` is what the session-start hook runs. |
 | `jeeves-check` | (read-only) | What setup needs to know: OS, git, the GitHub CLI and sign-in, an SSH key GitHub accepts, how to install the CLI here, the key store, the data repo folder's state. |
-| `jeeves-allow status \| decline` | (read-only, but `decline`) | Whether `settings.json` holds the allow rules for the data repo's `home/` (`present`, `missing`, `declined`, `unreadable`) and the rules; `decline` remembers on this device that you said no, so they are not offered again. |
+| `jeeves-allow status \| decline` | (read-only, but `decline`) | Whether `settings.json` holds the allow rule for reading the data repo's `home/` (`present`, `missing`, `declined`, `unreadable`) and the rule; `decline` remembers on this device that you said no, so it is not offered again. |
 | `jeeves-encrypt status` / `on` / `unlock` / `lock` / `passphrase` | data repo, key store | Encryption: its state on this device; turn it on; put the key in this device's credential store, or remove it; set a new passphrase. Asks for the passphrase in a dialog (`--terminal` in your own terminal). |
 | `jeeves-github find` / `create <name>` | GitHub | Lists your data repos on GitHub (topic `jeeves-data`, or named `jeeves-data`), or creates a private one with that topic, through the GitHub CLI. |
 | `jeeves-init <folder> [<url>]` | (new repo) | Creates an empty data repo (`.gitignore`, `.gitattributes`, README), optionally with a remote. |
@@ -442,9 +442,9 @@ config, again only on a yes.
   - **Permission settings:** besides a restore, only when you say yes at the end of `/jeeves:setup`, which
     adds two `permissions.deny` rules to `settings.json` so no session's Edit or Write tool can change the
     installed plugin or its trusted key; and when you say yes to the offer in `/jeeves:setup` (or, once per
-    device, in `/jeeves:update`), two `permissions.allow` rules that let its skills read and edit the data
-    repo's `home/` without asking (`Read(//<data repo>/home/**)` and `Edit(//<data repo>/home/**)`).
-    Claude adds them with the Edit tool, so you see the change. A no is remembered in
+    device, in `/jeeves:update`), one `permissions.allow` rule that lets any session read the data repo's
+    `home/` without asking (`Read(//<data repo>/home/**)`; reading only: an allow rule covers every
+    session, so none is offered for editing). Claude adds it with the Edit tool, so you see the change. A no is remembered in
     `~/.claude/jeeves/allow-declined`. Nothing else in Jeeves adds, removes or changes permissions or
     hooks in your settings.
 - Project `CLAUDE.md` files: from `/jeeves:update` and `/jeeves:review`, committed in that project's git
@@ -636,8 +636,8 @@ On each device you want it gone from:
      at hand);
    - the deny rules setup offered to add to `permissions.deny` in `~/.claude/settings.json`,
      `Edit(~/.claude/plugins/**)` and `Edit(~/.claude/jeeves/**)` (the first protects every plugin, so
-     you may want to keep it), and the allow rules it offered for the data repo's `home/` in
-     `permissions.allow`.
+     you may want to keep it), and the allow rule it offered for reading the data repo's `home/`
+     in `permissions.allow`.
 
 Your `~/.claude` files (CLAUDE.md, agents, commands, skills) stay as they are, and so do the data repo
 folder and its copy on GitHub: delete those yourself if you no longer want the backup or the history.
