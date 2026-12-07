@@ -42,14 +42,23 @@ func (c *Contained) Stop(w *Waited, grace time.Duration) {
 // Close lets go of the child (nothing to release on Unix).
 func (c *Contained) Close() {}
 
-// stop ends a child past its deadline: SIGTERM (its cleanup runs), then SIGKILL after grace.
+// stop ends a child past its deadline: SIGTERM, then SIGKILL after grace. A child that leads its own process
+// group (the worker's requests) is stopped with the whole group, the git processes it started included.
 func stop(cmd *exec.Cmd, done <-chan error, grace time.Duration) {
-	cmd.Process.Signal(syscall.SIGTERM)
+	pid := cmd.Process.Pid
+	target := pid
+	if pg, err := syscall.Getpgid(pid); err == nil && pg == pid {
+		target = -pid
+	}
+	syscall.Kill(target, syscall.SIGTERM)
 	select {
 	case <-done:
 	case <-time.After(grace):
-		cmd.Process.Kill()
+		syscall.Kill(target, syscall.SIGKILL)
 		<-done
+	}
+	if target < 0 {
+		syscall.Kill(target, syscall.SIGKILL) // what the leader left behind in its group
 	}
 }
 

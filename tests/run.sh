@@ -2433,6 +2433,7 @@ t_the_background_child_is_confined_and_gets_no_session_variables() {
   for want in -p --permission-mode dontAsk --strict-mcp-config --no-session-persistence --disallowedTools Bash WebFetch Agent; do
     check "the child gets $want" grep -qxF -- "$want" <<< "$a"
   done
+  check "only Read, Edit and Write exist for the child (an allow list)" bash -c 'grep -qxF -- --tools <<< "$1" && grep -qxF "Read,Edit,Write" <<< "$1"' _ "$a"
   check "edits only the copy of the rules" grep -qE '^Edit\(//[^/].*/jeeves-auto\.[A-Za-z0-9]+/edit/\*\*\)$' <<< "$a"
   command -v cygpath >/dev/null 2>&1 && check "on Windows, rules use the /c/... form Claude Code matches" grep -qE '^Edit\(//[a-z]/' <<< "$a"
   check "reads only the run folder" grep -qE '^Read\(//.*/jeeves-auto\.[A-Za-z0-9]+/\*\*\)$' <<< "$a"
@@ -3279,6 +3280,16 @@ t_a_hung_request_is_stopped_at_its_deadline() {
   check "status 124" [ $rc = 124 ]
   check "nothing recorded" grep -qx "rules v1" "$R/home/CLAUDE.md"
   check "the next request runs" grep -q "committed CLAUDE.md" <<< "$(snap)"
+  # A hook's request stopped at its deadline: exit 0, one line, no trace; the stopped command's own
+  # children (a copy that hangs) do not outlive it.
+  echo "rules v3" > "$W/claude/CLAUDE.md"
+  fake_cp "claude/CLAUDE.md" "echo \$\$ > '$W/cp.pid'; sleep 30"
+  out=$(JEEVES_WORKER_DEADLINE=2 with_fake_cp snap --hook 2>&1); rc=$?
+  check "the hook exits 0" [ $rc = 0 ]
+  check "and says the step did not finish" grep -q "did not finish (exit 124)" <<< "$out"
+  case "$OSTYPE" in msys*|cygwin*) ;; *)
+    check "the hung copy was stopped with it" wait_until 10 bash -c '! kill -0 "$(cat "$1")" 2>/dev/null' _ "$W/cp.pid" ;;
+  esac
 }
 
 t_a_hook_past_its_wait_says_nothing_and_its_request_still_runs() {

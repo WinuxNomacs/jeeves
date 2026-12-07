@@ -30,7 +30,13 @@ func tryLock(p string, mark bool) (*os.File, bool) {
 
 // childCommand runs the request's command as this program; the child writes its own PID into the data
 // repo's lock.
-func childCommand(exe string, args []string) *exec.Cmd { return exec.Command(exe, args...) }
+// childCommand runs in a process group of its own, so a stop at its deadline reaches the git processes it
+// started too (an orphan git would go on writing beside the next request).
+func childCommand(exe string, args []string) *exec.Cmd {
+	c := exec.Command(exe, args...)
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	return c
+}
 
 // openLog opens the worker's log for appending.
 func openLog(p string) (*os.File, error) {

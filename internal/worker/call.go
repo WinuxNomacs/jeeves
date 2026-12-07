@@ -73,12 +73,23 @@ func Call(e lib.Env, cmd string, args []string, stdout, stderr io.Writer) int {
 	var spawned time.Time
 	for {
 		if a, ok := readAnswer(base + ".ans"); ok {
+			// A hook never exits non-zero (Claude Code would show an error, or a Stop hook block the stop),
+			// and a crash's trace is not replayed into the session: one line says it did not finish.
+			crashed := hook && a.Exit > 1
 			if f, err := os.Open(base + ".out"); err == nil {
-				replay(f, stdout, stderr)
+				if !crashed {
+					replay(f, stdout, stderr)
+				}
 				f.Close()
 			}
 			os.Remove(base + ".out")
 			os.Remove(base + ".ans")
+			if hook {
+				if crashed {
+					fmt.Fprintf(stdout, "jeeves: the %s step did not finish (exit %d); run /jeeves:update to see why\n", cmd, a.Exit)
+				}
+				return 0
+			}
 			return a.Exit
 		}
 		// No worker alive (none yet, or one that ended or crashed): start one, at most once a second.
