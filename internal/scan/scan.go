@@ -82,7 +82,7 @@ func Findings(r *lib.Repo, rng string) ([]Finding, int, error) {
 				if err != nil {
 					return nil, 0, fmt.Errorf("could not read %s in commit %s: %w", path, c, err)
 				}
-				if !lib.IsAge([]byte(blob)) {
+				if !lib.IsAgeFor([]byte(blob), os.Getenv("JEEVES_AGE_KEY")) {
 					found = append(found, Finding{Msg: fmt.Sprintf("not encrypted: %s (commit %s)", strings.TrimSpace(path), c), Plain: true})
 				}
 			}
@@ -90,6 +90,11 @@ func Findings(r *lib.Repo, rng string) ([]Finding, int, error) {
 	}
 	added, err := r.OutgoingAdded(rng)
 	if err != nil {
+		// A file stored as it is (age output for another key, say) can stop git from reading the lines;
+		// naming it is the more useful answer, and a Plain finding is never pushed.
+		if len(found) > 0 {
+			return found, 0, nil
+		}
 		return nil, 0, err
 	}
 	for _, k := range kinds {

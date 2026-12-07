@@ -402,7 +402,7 @@ func (x *run) unlock() int {
 			if f == "" {
 				continue
 			}
-			if b, err := os.ReadFile(x.r.Dir + "/" + f); err == nil && lib.IsAge(b) {
+			if b, err := os.ReadFile(x.r.Dir + "/" + f); err == nil && lib.IsAgeFor(b, key) {
 				raw = append(raw, f)
 			}
 		}

@@ -2196,6 +2196,25 @@ t_scan_refuses_plain_text_in_an_earlier_outgoing_commit() {
   check "exit 1" [ $rc = 1 ]
 }
 
+t_age_output_for_another_key_is_encrypted_and_never_pushed_as_it_is() {
+  command -v age-keygen >/dev/null 2>&1 && age --version >/dev/null 2>&1 || { echo "skip: no age command line"; return 0; }
+  crypt_env; snap >/dev/null; encrypt on >/dev/null; git -C "$R" push -q origin main 2>/dev/null
+  age-keygen -o "$W/other.key" 2>/dev/null
+  printf 'my notes\n' | age -r "$(age-keygen -y "$W/other.key")" > "$W/decoy"
+  # A file in ~/.claude that is already age output, but not for this data repo's key.
+  cp "$W/decoy" "$W/claude/agents/d.md"
+  snap >/dev/null
+  blob=$(git -C "$R" rev-parse HEAD:home/agents/d.md)
+  check "the filter encrypts it for this repo (stored differently from the decoy)" bash -c '! git -C "$1" cat-file blob "$2" | cmp -s - "$3"' _ "$R" "$blob" "$W/decoy"
+  check "the stored copy is not decryptable with the other key" bash -c '! git -C "$1" cat-file blob "$2" | age -d -i "$3" >/dev/null 2>&1' _ "$R" "$blob" "$W/other.key"
+  # The decoy staged past the filter, as a git without it would: the scan refuses it.
+  cp "$W/decoy" "$R/home/agents/e.md"
+  stage_unfiltered home/agents/e.md; git -C "$R" commit -qm decoy
+  out=$("$SRC/scripts/jeeves-scan" 2>/dev/null); rc=$?
+  check "the scan names it as not encrypted" grep -q "not encrypted: home/agents/e.md" <<< "$out"
+  check "exit 1" [ $rc = 1 ]
+}
+
 t_a_plain_file_in_an_encrypted_repo_is_folded_encrypted_not_accepted() {
   crypt_env; snap >/dev/null; encrypt on >/dev/null; git -C "$R" push -q origin main 2>/dev/null
   echo plain > "$R/home/agents/p.md"
@@ -2219,7 +2238,8 @@ t_outgoing_checks_fail_closed_when_a_commit_cannot_be_read() {
   git -C "$R" update-index --add --cacheinfo "100644,$(git -C "$R" hash-object -w --no-filters "$W/bad"),home/agents/bad.md"
   git -C "$R" commit -qm bad
   out=$(scan); rc=$?
-  check "scan: exit 1 and why" bash -c '[ $1 = 1 ] && grep -q "could not read the outgoing commits" <<< "$2"' _ $rc "$out"
+  # The scan names the file (age output this repo's key cannot open is not this repo's encryption).
+  check "scan: exit 1 and why" bash -c '[ $1 = 1 ] && grep -q "not encrypted: home/agents/bad.md" <<< "$2"' _ $rc "$out"
   out=$(risk); rc=$?
   check "risk: exit 1 and why" bash -c '[ $1 = 1 ] && grep -q "could not read the outgoing commits" <<< "$2"' _ $rc "$out"
   out=$("$SRC/scripts/jeeves-push"); rc=$?
@@ -3731,6 +3751,7 @@ if true; then
   run_test "merges of encrypted files combine both sides and show conflicts in plain text" t_merges_of_encrypted_files_combine_both_sides_and_show_conflicts_in_plain_text
   run_test "scan refuses a file that would be pushed unencrypted" t_scan_refuses_a_file_that_would_be_pushed_unencrypted
   run_test "scan refuses plain text in an earlier outgoing commit, even when a later one removed it" t_scan_refuses_plain_text_in_an_earlier_outgoing_commit
+run_test "age output for another key is encrypted by the filter and refused by the scan" t_age_output_for_another_key_is_encrypted_and_never_pushed_as_it_is
   run_test "risk reads an encrypted data repo with the key" t_risk_reads_an_encrypted_data_repo_with_the_key
   run_test "a plain file in an encrypted repo is folded encrypted, never accepted" t_a_plain_file_in_an_encrypted_repo_is_folded_encrypted_not_accepted
   run_test "the outgoing checks fail closed when a commit cannot be read" t_outgoing_checks_fail_closed_when_a_commit_cannot_be_read

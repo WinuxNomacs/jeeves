@@ -89,7 +89,12 @@ func (r *repo) remember(hash string, enc []byte) {
 // not decrypt to it; without the key (git run by hand on a locked device) it is served as it is.
 func (r *repo) clean(plain []byte) ([]byte, error) {
 	if lib.IsAge(plain) {
-		return plain, nil
+		// Age output passes as it is only when it is this repo's (the key decrypts it); a locked device
+		// (no key at hand) goes by its shape.
+		key, _ := r.readKey()
+		if lib.IsAgeFor(plain, key) {
+			return plain, nil
+		}
 	}
 	// The tests' seam: encrypting fails for content holding this text ("*": all), as a broken store or a
 	// full disk would.

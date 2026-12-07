@@ -122,3 +122,23 @@ func TestTheKeyStoreTakesOnlyAnAgeRecipient(t *testing.T) {
 		t.Fatal("the key was not deleted")
 	}
 }
+
+func TestAgeOutputForAnotherKeyIsNotTakenForThisRepos(t *testing.T) {
+	key, rec, _ := NewKey()
+	other, otherRec, _ := NewKey()
+	_ = other
+	ours, _ := EncryptTo(rec, []byte("rules\n"))
+	decoy, _ := EncryptTo(otherRec, []byte("rules\n"))
+	if !IsAgeFor(ours, key) {
+		t.Error("this repo's own ciphertext was not taken for age output")
+	}
+	if IsAgeFor(decoy, key) {
+		t.Error("age output for another key passed as this repo's")
+	}
+	if !IsAgeFor(decoy, "") {
+		t.Error("without the key, the shape alone should decide")
+	}
+	if IsAgeFor([]byte("rules\n"), "") {
+		t.Error("plain text taken for age output")
+	}
+}
