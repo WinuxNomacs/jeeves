@@ -1901,7 +1901,8 @@ t_a_pushed_commit_that_drops_encryption_is_refused() {
   out=$("$SRC/scripts/jeeves-merge" origin -m "take it" 2>&1); rc=$?
   check "jeeves-merge origin refuses it too" bash -c '[ $2 = 1 ] && grep -q "turns the data repo.s encryption off" <<< "$1"' _ "$out" $rc
   # The same commit taken by hand: the scan still refuses plain text.
-  git -C "$R" -c core.autocrlf=false -c user.name=x -c user.email=x@x.invalid merge -q -m m origin/main >/dev/null 2>&1
+  git -C "$R" -c core.autocrlf=false reset -q --hard origin/main
+  check "(the downgrade is now on main, as if taken by hand)" bash -c '! git -C "$1" cat-file -e HEAD:recipient 2>/dev/null' _ "$R"
   echo "SECRET-PLAIN-2" >> "$W/claude/CLAUDE.md"; snap >/dev/null
   "$SRC/scripts/jeeves-scan" >/dev/null 2>&1; rc=$?
   check "and if it was taken anyway, the scan refuses what is no longer encrypted" [ $rc != 0 ]
