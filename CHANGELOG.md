@@ -2,6 +2,24 @@
 
 A new version reaches installed copies only when `version` in `.claude-plugin/plugin.json` changes.
 
+## 2.0.3 (2026-12-06)
+
+**Works with Claude Code 2.1.337 and later.**
+
+- **"The data repo ~/jeeves-data is not a git repository."** Claude Code 2.1.337 now fills in the data repo
+  option's default when you never set it, and Jeeves took that default over the data repo it had recorded
+  for this device. If your data repo lives somewhere else, `/jeeves:update` and the other commands stopped
+  there. Jeeves now uses the recorded data repo whenever no repo is at the default folder, and
+  `/jeeves:setup` no longer offers to clone a second copy into `~/jeeves-data`.
+
+`/jeeves:update` and `/jeeves:review` decide more carefully:
+- A rule the session shows was not followed is made clearer, not skipped because the file already says it.
+- Before a memory from another session or device reverses one of your rules, you are asked.
+- Both commands now agree on which rules are yours to change: those that say "never", "always" or
+  "from now on", or that record your decision.
+
+The README has a new **Security model** section: what Jeeves guards against, how, and where it stops.
+
 ## 2.0.2 (2026-12-02)
 
 **Fixes from a review for data integrity and dead ends.**
