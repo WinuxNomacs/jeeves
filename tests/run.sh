@@ -2142,7 +2142,8 @@ t_outgoing_checks_fail_closed_when_a_commit_cannot_be_read() {
   git -C "$R" update-index --add --cacheinfo "100644,$(git -C "$R" hash-object -w --no-filters "$W/bad"),home/agents/bad.md"
   git -C "$R" commit -qm bad
   out=$(scan); rc=$?
-  check "scan: exit 1 and why" bash -c '[ $1 = 1 ] && grep -q "could not read the outgoing commits" <<< "$2"' _ $rc "$out"
+  # The scan names the file (age output this repo's key cannot open is not this repo's encryption).
+  check "scan: exit 1 and why" bash -c '[ $1 = 1 ] && grep -q "not encrypted: home/agents/bad.md" <<< "$2"' _ $rc "$out"
   out=$(risk); rc=$?
   check "risk: exit 1 and why" bash -c '[ $1 = 1 ] && grep -q "could not read the outgoing commits" <<< "$2"' _ $rc "$out"
   out=$("$SRC/scripts/jeeves-push"); rc=$?
