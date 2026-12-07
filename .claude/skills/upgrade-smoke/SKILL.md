@@ -45,9 +45,9 @@ step. A guard failure (exit 9) stops everything: report it, touch nothing more.
    clears the browser settings) and `/exit`. Never handle the credentials. Then `$SM $S signed-in a`.
 
 3. **State from the old release:** `$SM $S state` (encrypted data repo unlocked on both devices, an incoming
-   skill from b held on a, background updates on for a with a long interval, so no other session's Stop
-   hook starts a run); then one background run, which `auto-once` starts through a short session's Stop
-   hook and waits for: `$SM $S auto-once old-auto`. Repeat it on the candidate (`new-auto`) in step 7.
+   skill from b held on a, background updates left off: the interval counts per session, so each new headless
+   session would start a run); then one background run, which `auto-once` turns on for, starts through a
+   short session's Stop hook, waits for, and turns off again: `$SM $S auto-once old-auto`. Repeat it on the candidate (`new-auto`) in step 7.
 
 4. **Baselines on the old release,** one per skill a user starts, each named `old-<skill>`:
    `$SM $S run a old-update 40 "/jeeves:update <a rule to add>"`, and likewise `/jeeves:autoupdate`,

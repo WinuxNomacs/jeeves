@@ -287,18 +287,17 @@ case "$cmd" in
     J b jeeves-snapshot && J b jeeves-push || die "b's skill did not reach the remote"
     J a jeeves-snapshot
     J a jeeves-apply --show 2>&1 | grep -q 'smoke-skill' && say "a holds b's skill" || die "a does not hold b's skill"
-    J a jeeves-auto on || die "auto on failed"
-    # Long, so the other sessions' Stop hooks start no run (each costs about 124,000 tokens); auto-once
-    # shortens it for its one run.
-    printf 'interval_minutes = 600\nmin_new_chars = 200\n' >> "$D/home-a/.claude/jeeves/auto.conf"
-    J a jeeves-auto status ;;
+    # Background updates stay off: the interval counts per session, so every new headless session's first
+    # reply would start a run (about 124,000 tokens each). auto-once turns them on for its one run.
+    J a jeeves-auto on >/dev/null && J a jeeves-auto off || die "auto on/off failed"
+    printf 'min_new_chars = 200\n' >> "$D/home-a/.claude/jeeves/auto.conf" ;;
 
   auto-once)
     # auto-once <name>: one background run, started by a short session's Stop hook; waits for it to end.
-    name=${1:?usage: auto-once <name>}; conf=$D/home-a/.claude/jeeves/auto.conf
-    echo 'interval_minutes = 1' >> "$conf"
+    name=${1:?usage: auto-once <name>}
+    J a jeeves-auto on >/dev/null || die "auto on failed"
     "$0" "$D" run a "$name" 3 "In about 150 words, explain why tests run before a commit. Use no tools." >/dev/null
-    echo 'interval_minutes = 600' >> "$conf"
+    J a jeeves-auto off >/dev/null
     sleep 5; s=0
     while [ -e "$D/home-a/.claude/jeeves/auto/run.lock" ] && [ $s -lt 1000 ]; do sleep 10; s=$((s + 10)); done
     [ ! -e "$D/home-a/.claude/jeeves/auto/run.lock" ] || die "the background run did not end in time"
