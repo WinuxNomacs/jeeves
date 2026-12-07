@@ -58,6 +58,20 @@ func ParseDataRepoArg(args []string) (DataRepoArg, []string) {
 
 func (e Env) pointerFile() string { return e.ClaudeHome + "/jeeves/data-repo" }
 
+// RecordedDataRepo is the data repo this device last used (the record's first line), native form; "" when
+// there is no record.
+func (e Env) RecordedDataRepo() string {
+	if fi, err := os.Stat(e.pointerFile()); err != nil || !fi.Mode().IsRegular() {
+		return ""
+	}
+	b, err := os.ReadFile(e.pointerFile())
+	if err != nil {
+		return ""
+	}
+	line, _, _ := strings.Cut(string(b), "\n")
+	return NativePath(strings.TrimSuffix(line, "\r"))
+}
+
 // setUpBefore: files only setup, /jeeves:autoupdate or a development setup write are here, so Jeeves ran on
 // this device before (unlike the queue folder, which any command makes).
 func (e Env) setUpBefore() bool {
@@ -94,12 +108,7 @@ func FindDataRepo(e Env, a DataRepoArg, stderr io.Writer) (*Repo, error) {
 		}
 	}
 	if candidate == "" && !a.Given {
-		if fi, err := os.Stat(e.pointerFile()); err == nil && fi.Mode().IsRegular() {
-			if b, err := os.ReadFile(e.pointerFile()); err == nil {
-				line, _, _ := strings.Cut(string(b), "\n")
-				candidate = NativePath(strings.TrimSuffix(line, "\r"))
-			}
-		}
+		candidate = e.RecordedDataRepo()
 	}
 	if candidate == "" {
 		candidate = repoAroundHere()

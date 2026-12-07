@@ -1584,6 +1584,11 @@ t_check_reports_each_data_repo_state() {
   fake_tools
   check "nothing set: the default ~/jeeves-data" [ "$(HOME=$W JEEVES_DATA= check_cmd | field datarepo)" = "$W/jeeves-data	missing" ]
   check "missing, with ~/ expanded" [ "$(HOME=$W JEEVES_DATA='~/jeeves-data' check_cmd | field datarepo)" = "$W/jeeves-data	missing" ]
+  mkdir -p "$W/claude/jeeves"; echo "$R" > "$W/claude/jeeves/data-repo"
+  check "the default with no repo there reports the recorded data repo (setup clones no second copy)" [ "$(HOME=$W JEEVES_DATA='~/jeeves-data' check_cmd | field datarepo)" = "$R	repo" ]
+  echo "$W/nowhere" > "$W/claude/jeeves/data-repo"
+  check "a record naming no repo leaves the default" [ "$(HOME=$W JEEVES_DATA='~/jeeves-data' check_cmd | field datarepo)" = "$W/jeeves-data	missing" ]
+  rm -f "$W/claude/jeeves/data-repo"
   mkdir "$W/jeeves-data"
   check "empty" [ "$(HOME=$W JEEVES_DATA='~/jeeves-data' check_cmd | field datarepo)" = "$W/jeeves-data	empty" ]
   echo x > "$W/jeeves-data/notes.txt"

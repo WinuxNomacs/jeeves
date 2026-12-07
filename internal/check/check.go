@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -148,6 +149,17 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 		dir = e.Home + "/" + lib.DefaultDataRepoName
 	}
 	dir = e.ExpandPath(dir)
+	// The default folder with no data repo there (Claude Code fills the option's default into the skills):
+	// a data repo this device recorded is the one set up, so setup must not clone a second copy.
+	if filepath.Clean(dir) == filepath.Clean(e.Home+"/"+lib.DefaultDataRepoName) {
+		if _, err := os.Stat(dir + "/.git"); err != nil {
+			if rec := e.RecordedDataRepo(); rec != "" {
+				if _, err := os.Stat(rec + "/.git"); err == nil {
+					dir = rec
+				}
+			}
+		}
+	}
 	shown := lib.ShellPath(dir)
 	if _, err := os.Stat(dir); err != nil {
 		line("datarepo", shown, "missing")
