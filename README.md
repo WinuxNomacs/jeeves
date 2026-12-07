@@ -367,7 +367,7 @@ the plugin option `data_repo`; the data repo this device last used, recorded in 
 whenever a script is given one of the first two (the session-start hook sees the plugin option, so it keeps
 the record current); the git repo around the current folder, if it has a `home/` folder; `~/jeeves-data`, the
 option's default. The default given as a path (Claude Code fills it in when the option was never set)
-counts as none while no repo is there, so the record still wins. Claude's Bash tool sees no plugin variables, so each skill passes the option once with
+counts as none while no repo is there, so the record still wins, in `/jeeves:setup` too. Claude's Bash tool sees no plugin variables, so each skill passes the option once with
 `--data-repo` and runs everything after it bare: a permission rule does not match past a `cd` outside the
 project or a `JEEVES_DATA=` prefix, so commands written that way would each ask for approval.
 
@@ -488,6 +488,12 @@ Limits, stated plainly:
   update report summarises it and names any flag.
 - A session already following planted instructions can pass `--accept` itself; the hold makes sure an
   install is never silent, it is not a sandbox. Deny rules and the session-start check cover more.
+- "Rules come only from you" and "risky items are asked" are instructions the skills give Claude, not code:
+  in a session you run, the model applies them. `jeeves-risk` matches fixed patterns, so a rule planted in
+  plain words is not flagged. Only background updates have a code check on what Claude wrote.
+- `jeeves-verify` runs from the plugin it checks, started by the session-start hook: a tampered install that
+  replaces that hook's program never runs the check. It catches changed files, not an attacker who already
+  controls the plugin folder; the deny rules make that harder for a session.
 - Anyone holding your GitHub account, your data repo's push access, or the release key can get past these
   checks: guard them as you guard the code you run.
 

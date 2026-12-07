@@ -21,7 +21,7 @@ that name `bin/`, and whether the directory submission is the only reason (it is
 
 ## Bug: the option's default overrides the record (found 2026-12-06)
 
-`/jeeves:update` in another session on this device stopped: "the data repo /home/winux/jeeves-data is not
+`/jeeves:update` in another session on this device stopped: "the data repo ~/jeeves-data is not
 a git repository". The record (`~/.claude/jeeves/data-repo`) was intact. That session ran Claude Code
 2.1.337, which substituted the `data_repo` option's manifest default (`~/jeeves-data`) into the skill text
 of the inline-loaded checkout, so the skill ran `jeeves-status --data-repo "~/jeeves-data"` (seen in its
@@ -32,6 +32,10 @@ installs too: one that never set the option, with its data repo elsewhere than `
 `--data-repo`, `JEEVES_DATA` or the option counts as none while it holds no git repo and a record exists.
 Tests: `TestTheDefaultFolderWithNoRepoGivesWayToTheRecord` (`internal/lib/small_test.go`) and the
 "gives way to the record" check in `t_no_data_repo`, each seen failing on the old code.
+The 2.0.3 release review found setup still blind to it: `jeeves-check` (`internal/check/check.go`) never read
+the record, so setup would clone a second copy into `~/jeeves-data` and move the record there. Fixed on
+`fix/check-uses-record`: the default folder with no repo there reports the recorded data repo when that one
+is a git repo (`Env.RecordedDataRepo`); check in `t_check_reports_each_data_repo_state`, seen failing first.
 
 ## Fixes from the 2026-12-02 review (the user's request: data integrity and user experience)
 
