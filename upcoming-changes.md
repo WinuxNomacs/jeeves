@@ -2,8 +2,8 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Release 2.0.3 · 2. Plan: commands out of `bin/` (below, "Commands out of bin/")
-- **The user's, any time:** submit the current release (2.0.2) in the Anthropic portal (below, "Anthropic directory submission")
+- **Up next:** 1. Plan: commands out of `bin/` (below, "Commands out of bin/")
+- **The user's, any time:** submit the current release (2.0.3) in the Anthropic portal (blocked by the `bin/` warning until "Commands out of bin/") (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
@@ -1539,6 +1539,16 @@ Suite 105 passed (2026-11-19).
   new no-claude check failing there (its links to tools are copies in Git Bash; fixed in the test, manifest
   signed again, CI green). Tagged `v2.0.2` on 60abc15 by Claude (the user's word for this release), the
   tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
+- Release 2.0.3 (2026-12-06): the option's default overriding the record (Claude Code 2.1.337; "Bug: the
+  option's default overrides the record" above), the review text gaps, the README security model. From the
+  release review (an independent reviewer and my pass), `fix/check-uses-record`: `jeeves-check` reads the
+  record too, so setup clones no second copy; two limits added to the security model; a personal path out
+  of this file. Dropped: a notice when the default gives way (it would print on every command for every
+  2.1.337 user); the error naming a stale record's folder (cosmetic). The release check allows the one new
+  `--strict` warning about `bin/` (the user's decision). Checks: syntax, `claude plugin validate`,
+  `build-go.sh --check`, `go test`, the suite (194 passed, no skips), REHEARSAL OK from `v2.0.2`; Windows
+  covered by CI's Windows job; the same checks against Claude Code 2.1.337 (background-run flags and
+  output, transcript extract, skill substitutions, hooks); signed manifest; CI on the release branch.
 
 ## Decisions (2026-11-16, with the user)
 
