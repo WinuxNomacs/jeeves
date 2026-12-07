@@ -2,8 +2,9 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Commands out of `bin/` into `scripts/` (below, "Commands out of bin/"; planned), then
-  release 2.1.0 after the user's live check on Windows
+- **Up next:** 1. Upgrade smoke test (below, "Upgrade smoke test"; planned) · 2. Commands out of `bin/`
+  into `scripts/` (below, "Commands out of bin/"; planned) · 3. Release 2.1.0: the smoke test from 2.0.3
+  (the user asked for it for this release) and the user's live check on Windows
 - **The user's, any time:** submit the current release (2.0.3) in the Anthropic portal (blocked by the `bin/` warning until "Commands out of bin/") (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -72,6 +73,63 @@ same (https://code.claude.com/docs/en/skills: `${CLAUDE_PLUGIN_ROOT}` is filled 
 - Failure list (unattended hooks): a hook path that names no file makes Claude Code report a hook error on
   every session (the new test guards it); a session started before an update keeps its old skill text and
   its version's folder (Claude Code keeps the old cache while in use): checked in the scratch upgrade.
+
+## Upgrade smoke test (planned 2026-12-07, the user's request: the move out of `bin/` is a large change)
+
+A skill for working on the repo, `.claude/skills/upgrade-smoke/` (`SKILL.md` and its scripts), that runs
+**real Claude Code sessions** on a scratch install through an upgrade from the published release to a
+candidate. `rehearse.sh` stays: it drives the commands with no Claude Code. Built and proven on 2.0.2 to
+2.0.3 (both published) before the `scripts/` move, so the harness is known good before the change it tests.
+
+**The user's decisions (2026-12-07):**
+- **Sign-in:** the user logs in once in their own terminal, `CLAUDE_CONFIG_DIR=<scratch> claude` then
+  `/login`; the skill gives the command and waits. Credentials never pass through the chat or a command
+  line; the skill never reads them. A cleanup that removes the scratch config means logging in again.
+- **When:** only on the user's word (it uses plan usage: a rough 15-25 headless sessions, to be measured
+  on the first run and recorded here). Asked for 2.1.0. The release skill's step 5 mentions it for a
+  release that changes scripts, hooks, the skills' commands or the plugin layout, as something to offer.
+
+**Isolation (checked in code 2026-12-07):** Jeeves takes the Claude folder from `CLAUDE_CONFIG_DIR`
+(`internal/lib/env.go`) and the worker queue lives under it (`internal/worker/request.go`), so a scratch
+config reaches neither the real `~/.claude` nor the real worker. Key stores are machine-wide (on WSL the
+Windows Credential Manager, `internal/lib/crypt.go`): the smoke test sets `JEEVES_KEYSTORE=file`.
+`CLAUDE_CODE_PLUGIN_DIRS` is unset (inherited, it loads this checkout as a second `jeeves`). The data repo
+is given explicitly (`--config data_repo=<scratch>`), with a scratch bare remote.
+
+**Steps:**
+1. **Isolation guard:** before and after each part, record the real `~/.claude/jeeves/` files, the record,
+   the real data repo's HEAD and `git status`; any change stops the run and is reported.
+2. **Install the published release** (`claude plugin marketplace add`, `claude plugin install`), then write
+   state with real sessions: `/jeeves:update` with a session lesson; an incoming skill held by
+   `jeeves-apply`; an encrypted data repo (file key store); background updates on with one real background
+   run; a second device on scripts only.
+3. **Upgrade as installs get it:** a scratch marketplace (a local clone) whose entry pins the pushed release
+   branch's commit as a `github` source, then `claude plugin marketplace update jeeves` and
+   `claude plugin update jeeves@jeeves`. The mechanism is checked first on 2.0.2 to 2.0.3.
+4. **Upgrade under an open session:** a 2.0.3 session (stream-json, multi-turn) stays open through the
+   update and runs a skill again afterwards (Claude Code keeps the old cache folder while in use).
+5. **New sessions on the candidate:** the hooks fire from the new paths (session-start snapshot commits,
+   the edit hook, the Stop hook); **every skill runs headless in the default permission mode with no extra
+   rules, and the result's `permission_denials` is empty**; a skill that stops at a question or a
+   passphrase dialog is run to that point, the rest goes on a short manual list.
+6. **After the upgrade:** the crypt filter path in the data repo's git config names the new folder and
+   `git log -p` decrypts; `jeeves-verify` passes on the cache folder; it holds no `bin/`; `--strict`
+   validate is clean; old bare-name allow rules in the scratch settings are harmless.
+7. **Rollback:** the marketplace pinned back to the published release; it works on the state the candidate
+   wrote.
+8. **Mixed devices:** one device on the candidate, one on the published release, on one data repo.
+9. **This device's inline dev load:** a fresh session lists the commands and runs a read-only skill step
+   with no prompt (the real data repo: reading only).
+10. **Windows:** the exact commands for the user's live check, and where to paste the results.
+11. **Cleanup in `finally`:** the worker and background runs started by scratch sessions, by their PIDs
+    (read from the scratch queue and lock files, command lines checked), then the scratch folders; the
+    guard runs once more after cleanup.
+
+**Failure list (it runs long, partly unattended):** a session that hangs (each `claude -p` has
+`--max-turns` and a deadline, then SIGTERM, SIGKILL); a sign-in that expired (stop, ask the user to log in
+again); GitHub unreachable (stop before installing); a scratch worker left running (killed by PID in
+cleanup); the guard finding a change (stop at once, report, touch nothing more); usage limits (stop,
+report how far it got; a rerun starts from step 2).
 
 ## Bug: the option's default overrides the record (found 2026-12-06)
 
