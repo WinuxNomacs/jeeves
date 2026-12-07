@@ -2,9 +2,9 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Commands out of `bin/` into `scripts/`, with the permission findings of the smoke test
-  (below, "Commands out of bin/"; planned) · 2. Release 2.1.0: the upgrade smoke test from 2.0.3 (the user
-  asked for it for this release) and the user's live check on Windows
+- **Up next:** 1. Release 2.1.0: the upgrade smoke test from 2.0.3 on the signed release branch (the user
+  asked for it for this release; the scratch folder with 2.0.3 state and baselines is ready), then the
+  user's live check on Windows (below, "Commands out of bin/", "Windows checks for 2.1.0")
 - **The user's, any time:** submit the current release (2.0.3) in the Anthropic portal (blocked by the `bin/` warning until "Commands out of bin/") (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -152,6 +152,17 @@ is given explicitly (`--config data_repo=<scratch>`), with a scratch bare remote
 again); GitHub unreachable (stop before installing); a scratch worker left running (killed by PID in
 cleanup); the guard finding a change (stop at once, report, touch nothing more); usage limits (stop,
 report how far it got; a rerun starts from step 2).
+
+## Windows checks for 2.1.0 (for the user's live check)
+
+Untested on Windows, where `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` fill in as `C:\...` paths:
+- a skill's Bash allow rule `Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)` matches its command
+  (`/jeeves:update` runs with no prompt for a Jeeves command);
+- `Read(/${CLAUDE_SKILL_DIR}/steps.md)` (`/C:\...` once filled in) lets `/jeeves:encryption` read its steps;
+- the hooks run from `scripts/` (the session start shows no hook error);
+- the rules `jeeves-allow status` prints (`//c/...`, Git Bash's form) are the form Claude Code matches:
+  after adding them, `/jeeves:update` reads and edits `home/CLAUDE.md` without asking.
+Where one fails, the fix is Windows-only (a second rule form), in one place.
 
 ## Bug: the option's default overrides the record (found 2026-12-06)
 
@@ -1321,6 +1332,16 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Commands out of bin/** (2026-12-07, `feat/scripts-dir`): `scripts/` holds the launchers and `launch.sh`;
+  skills run commands by `${CLAUDE_PLUGIN_ROOT}/scripts/` path, alone in a Bash call, with matching allow
+  rules; Read rules for `steps.md` (`Read(/${CLAUDE_SKILL_DIR}/steps.md)`, two slashes once filled in) and
+  `~/.claude/CLAUDE.md`; `jeeves-allow` and the allow-rule offer (setup, update once per device); tests
+  (no `bin/`, hook commands exist, no bare allow rule, `jeeves-allow` states); README, layout, release check
+  (`--strict` clean), rehearsal (REHEARSAL OK from v2.0.3). Headless on the branch (`--plugin-dir`, Claude
+  Code 2.1.337) against 2.0.3: 0 new denials in all 8 skills; gone: chained commands, the global rules'
+  read, `steps.md`. Left: the data repo's `home/` (the offer covers it) and the Skill tool (headless only).
+  A same-version candidate is not installed by `claude plugin update` ("already at the latest"): the
+  upgrade itself is tested on the release branch.
 - **Upgrade smoke test** (2026-12-07, `feat/upgrade-smoke`; `.claude/skills/upgrade-smoke/`): real Claude
   Code sessions on a scratch install through an upgrade, proven on 2.0.2 to 2.0.3 (below, "Upgrade smoke
   test", with its findings). `auto-once` (one background run) was added after the proving run and runs
