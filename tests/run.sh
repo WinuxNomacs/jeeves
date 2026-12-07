@@ -79,6 +79,43 @@ run_test() { # run_test <name> <function>
   fi
 }
 
+t_git_own_files_in_a_shared_folder_are_not_shared() {
+  mkdir -p "$W/claude/skills/foo"; printf -- '---\nname: foo\n---\nx\n' > "$W/claude/skills/foo/SKILL.md"
+  echo '*.log' > "$W/claude/skills/foo/.gitignore"; echo log > "$W/claude/skills/foo/notes.log"
+  mkdir -p "$W/claude/skills/bar"; git -C "$W/claude/skills/bar" init -q; printf -- '---\nname: bar\n---\ny\n' > "$W/claude/skills/bar/SKILL.md"
+  out=$(snap); rc=$?
+  check "the snapshot commits (a skill's .gitignore or .git does not stop it)" bash -c '[ $1 = 0 ] && grep -q "committed" <<< "$2"' _ $rc "$out"
+  check "the skill's files are shared, notes.log included" bash -c 'git -C "$1" cat-file -e HEAD:home/skills/foo/notes.log && git -C "$1" cat-file -e HEAD:home/skills/bar/SKILL.md' _ "$R"
+  check "git's own files are not" bash -c '! git -C "$1" cat-file -e HEAD:home/skills/foo/.gitignore 2>/dev/null && ! git -C "$1" ls-files --error-unmatch home/skills/bar/.git >/dev/null 2>&1' _ "$R"
+  check "the data repo is clean" [ -z "$(git -C "$R" status --porcelain)" ]
+  check "a second snapshot has nothing to do" [ -z "$(snap)" ]
+}
+
+t_a_link_to_a_missing_file_is_not_a_deletion() {
+  case "$OSTYPE" in msys*|cygwin*) return ;; esac   # Git Bash's ln -s copies
+  snap >/dev/null
+  mkdir -p "$W/dots"; mv "$W/claude/CLAUDE.md" "$W/dots/CLAUDE.md"; ln -s "$W/dots/CLAUDE.md" "$W/claude/CLAUDE.md"
+  snap >/dev/null
+  mv "$W/dots" "$W/dots-moved"
+  out=$(snap)
+  check "the snapshot says the link's file is not there" grep -q "not taken.*link to a file that is not there" <<< "$out"
+  check "and records no deletion" bash -c '! grep -q "deleted from the shared files" <<< "$1" && git -C "$2" cat-file -e HEAD:home/CLAUDE.md' _ "$out" "$R"
+}
+
+t_the_users_git_config_cannot_change_what_a_snapshot_commits() {
+  snap >/dev/null
+  printf '[user]\n\tname = t\n\temail = t@x.invalid\n[status]\n\tshowUntrackedFiles = no\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = %s\n' "$W/fakegpg" > "$W/gc"
+  printf '#!/bin/sh\necho "ran key=${JEEVES_AGE_KEY:+set}" >> "%s"\nexit 1\n' "$W/gpg.log" > "$W/fakegpg"; chmod +x "$W/fakegpg"
+  echo stray > "$R/notes.txt"; echo "rules v2" > "$W/claude/CLAUDE.md"
+  out=$(GIT_CONFIG_GLOBAL=$W/gc snap)
+  check "with status.showUntrackedFiles=no, a stray file still stops the snapshot" grep -q "uncommitted changes" <<< "$out"
+  check "and is never committed" bash -c '! git -C "$1" cat-file -e HEAD:notes.txt 2>/dev/null' _ "$R"
+  rm "$R/notes.txt"
+  out=$(GIT_CONFIG_GLOBAL=$W/gc snap); rc=$?
+  check "with commit.gpgsign=true, the snapshot still commits" bash -c '[ $1 = 0 ] && grep -q "committed CLAUDE.md" <<< "$2"' _ $rc "$out"
+  check "and never runs the user's gpg" [ ! -e "$W/gpg.log" ]
+}
+
 t_nothing_changed() {
   snap >/dev/null; n=$(commits)
   out=$(snap)
@@ -2771,6 +2808,9 @@ t_a_background_run_on_an_encrypted_data_repo() {
 }
 
 run_test "snapshot does nothing when disk matches the repo" t_nothing_changed
+run_test "git's own files in a shared folder (.gitignore, .git) are not shared and never stop a snapshot" t_git_own_files_in_a_shared_folder_are_not_shared
+run_test "a link to a file that is not there is reported, never recorded as a deletion" t_a_link_to_a_missing_file_is_not_a_deletion
+run_test "the user's git config (showUntrackedFiles, gpgsign) cannot change what a snapshot commits" t_the_users_git_config_cannot_change_what_a_snapshot_commits
 run_test "snapshot commits a changed CLAUDE.md" t_disk_change_committed
 run_test "snapshot skips when the repo has uncommitted changes" t_dirty_repo_skips
 run_test "snapshot skips when the repo is not on main" t_other_branch_skips
@@ -2860,7 +2900,7 @@ t_an_unreadable_file_is_reported_and_the_rest_recorded() {
   echo "rules v2" > "$W/claude/CLAUDE.md"
   out=$(snap)
   chmod 644 "$W/claude/agents/locked.md"
-  check "says which file could not be read" grep -q "could not be read (check its permissions): agents/locked.md" <<< "$out"
+  check "says which file could not be read" grep -q "could not be read (check its permissions, or a link to a file that is not there): agents/locked.md" <<< "$out"
   check "the other change is recorded" grep -qx "rules v2" "$R/home/CLAUDE.md"
   check "and committed" [ -z "$(git -C "$R" status --porcelain)" ]
 }

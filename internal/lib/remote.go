@@ -17,7 +17,7 @@ import (
 // exit status, 124 past the deadline.
 func (r *Repo) RemoteGit(stdout, stderr io.Writer, args ...string) int {
 	cmd := exec.Command("git", append([]string{"-C", r.Dir, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
-		"-c", "core.hooksPath=" + r.NoHooksDir(), "-c", "core.fsmonitor=false"}, args...)...)
+		"-c", "core.hooksPath=" + r.NoHooksDir(), "-c", "core.fsmonitor=false", "-c", "status.showUntrackedFiles=normal", "-c", "commit.gpgsign=false"}, args...)...)
 	// git's messages in English, as callers read them (a refused push, an origin with no main yet): the
 	// user's language would translate them. LC_ALL and LANGUAGE would override LC_MESSAGES.
 	env := []string{"LC_MESSAGES=C"}

@@ -80,6 +80,15 @@ func TrackedUnder(root string) []string {
 			continue
 		}
 		filepath.WalkDir(root+"/"+d, func(p string, de fs.DirEntry, err error) error {
+			// git's own files in a shared folder (a skill installed with git clone, its .gitignore) are not
+			// shared: inside the data repo git would obey them, or refuse an embedded repo, and every snapshot
+			// would stop.
+			if err == nil && gitOwn[de.Name()] {
+				if de.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
 			if err != nil || !de.Type().IsRegular() {
 				return nil
 			}
@@ -96,6 +105,9 @@ func TrackedUnder(root string) []string {
 	}
 	return out
 }
+
+// gitOwn names the files and folders of git's own that TrackedUnder leaves out.
+var gitOwn = map[string]bool{".git": true, ".gitignore": true, ".gitattributes": true, ".gitmodules": true}
 
 // AllTracked is the union of tracked paths on disk and in the repo copy, sorted by byte value and without
 // repeats, as the scripts' `LC_ALL=C sort -u` gives.
@@ -115,7 +127,15 @@ func AllTracked(claudeHome, homeCopy string) []string {
 // not a file. A file that cannot be read gives "" and a message, as `git hash-object` failing does.
 func HashOf(p string) (string, error) {
 	fi, err := os.Stat(p)
-	if err != nil || !fi.Mode().IsRegular() {
+	if err != nil {
+		// A link whose target is not there (moved, or on a drive not mounted) is not a deleted file: taking it
+		// for one would delete the file on every device.
+		if li, lerr := os.Lstat(p); lerr == nil && li.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("%s is a link to a file that is not there", p)
+		}
+		return "-", nil
+	}
+	if !fi.Mode().IsRegular() {
 		return "-", nil
 	}
 	b, err := os.ReadFile(p)
