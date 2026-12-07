@@ -26,14 +26,14 @@ done
 echo rules > "$W/claude/CLAUDE.md"; echo "rules, changed" > "$W/repo/home/CLAUDE.md"
 git -C "$W/repo" add -A && git -C "$W/repo" -c user.name=t -c user.email=t@example.invalid commit -qm init
 
-cmp -s <("$root/bin/jeeves-status" 2>&1) <("$W/old/bin/jeeves-status" 2>&1) ||
+cmp -s <("$root/scripts/jeeves-status" 2>&1) <("$W/old/bin/jeeves-status" 2>&1) ||
   echo "time-status: the two versions' outputs differ" >&2
-mean() { # mean <label> <plugin folder>: runs its jeeves-status $runs times
+mean() { # mean <label> <command folder>: runs its jeeves-status $runs times
   local label=$1 t
   TIMEFORMAT=%R
-  t=$( { time (j=0; while [ $j -lt "$runs" ]; do "$2/bin/jeeves-status" >/dev/null 2>&1; j=$((j + 1)); done); } 2>&1 )
+  t=$( { time (j=0; while [ $j -lt "$runs" ]; do "$2/jeeves-status" >/dev/null 2>&1; j=$((j + 1)); done); } 2>&1 )
   awk -v t="$t" -v r="$runs" -v l="$label" 'BEGIN { printf "%-5s %6.0f ms per run\n", l, t * 1000 / r }'
 }
 echo "$n skill files, $runs runs each, $(uname -s) $(uname -m):"
-mean go "$root"
-mean bash "$W/old"
+mean go "$root/scripts"
+mean bash "$W/old/bin"
