@@ -34,11 +34,15 @@ code that runs, and the release check would warn at every session start.
 - `hooks/hooks.json` — SessionStart → `jeeves-snapshot --hook` and `jeeves-auto --session-start`; PostToolUse
   `Write|Edit` → `jeeves-hook-edit`; Stop → `jeeves-auto --hook-stop`. With `JEEVES_AUTO_CHILD=1` (a
   background run's own session) every hook does nothing.
-- `bin/` — on the Bash tool's PATH while the plugin is enabled, so every name starts with `jeeves-`.
+- `scripts/` — the commands, not on the PATH (moved out of `bin/` in 2.1.0: the user's decision 2026-12-07,
+  for security and claude.ai; `scripts/` is the documented convention). Skills run each as
+  `"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-<name>"`, alone in a Bash call, and their `allowed-tools` name that
+  path (filled in there too: checked headless 2026-12-07); hooks use the same path. Names keep `jeeves-`.
   `jeeves-snapshot` (`~/.claude` → data repo, commits on its `main`), `jeeves-apply` (data repo → `~/.claude`),
   `jeeves-hook-edit` (snapshots after an edit to `~/.claude/CLAUDE.md`), `jeeves-status` (read-only: what is
   out of sync, with hashes), `jeeves-scan` (secrets in the outgoing commits), `jeeves-risk` (lines in the outgoing commits that could plant instructions or code; `jeeves-apply` holds incoming skills, agents and commands until accepted), `jeeves-restore` (a host's
-  backup → `~/.claude`), `jeeves-init` (new data repo), `jeeves-check` (read-only facts for setup: tools,
+  backup → `~/.claude`), `jeeves-init` (new data repo), `jeeves-allow` (whether `settings.json` holds the allow rules for the data repo's `home/`, which setup and
+  update offer once per device; remembers a no), `jeeves-check` (read-only facts for setup: tools,
   GitHub sign-in, age, data repo folder), `jeeves-github` (find or create the data repo on GitHub through
   `gh`), `jeeves-cleanup` (folds old history into one root commit and force-pushes with a lease; `--auto`
   runs from the session-start snapshot per `jeeves.conf`; `--all` after encrypting), `jeeves-encrypt`
@@ -79,18 +83,18 @@ code that runs, and the release check would warn at every session start.
   in the default permission mode (tested headless with `claude -p --permission-mode default --allowedTools`).
   Such a `claude -p` session runs the installed plugin's hooks with the real `data_repo` option: never give
   it a scratch `CLAUDE_HOME` or `JEEVES_HOST` (one test did, and its session-start snapshot committed the
-  scratch `CLAUDE.md` into the real data repo); point only `PATH` at a worktree's `bin/`.
+  scratch `CLAUDE.md` into the real data repo); point only `PATH` at a worktree's `scripts/`.
 - Shared files (`home/`, synced) vs per-device memories (`hosts/<host>/`, backup only): the lists are in
   `internal/lib/tracked.go`. Knowledge files only (the user's decision, 2026-11-20): settings and
   keybindings are not backed up; copies a version before 2.0 left in `hosts/<host>/` are kept as they are.
-- `lib/launch.sh` — the launcher every `bin/` wrapper sources: it finds `dist/jeeves-<os>-<arch>[.exe]`
+- `scripts/launch.sh` — the launcher every wrapper beside it sources: it finds `dist/jeeves-<os>-<arch>[.exe]`
   and `exec`s it with the command (a signal sent to the caller's PID reaches the program; the lock PID,
   `JEEVES_LOCK_PID`, is the shell's `$$`, which exec keeps and Git Bash's `kill -0` knows); with no build for
   the machine, or one that cannot start, it says where Jeeves runs and exits 1. It starts no process of its
   own (each costs tens of milliseconds in Git Bash).
 - `tests/run.sh` — tests; each runs against a scratch `~/.claude`, data repo and bare remote.
 - The Go program (`upcoming-changes.md` "Go port"): `go.mod`, `cmd/jeeves/` (one program, a subcommand per
-  `bin/` wrapper), `internal/lib/` (shared code: finding the data repo, tracked paths, hashes, the sync
+  `scripts/` wrapper), `internal/lib/` (shared code: finding the data repo, tracked paths, hashes, the sync
   record, copies, locks, age, key stores, passphrase dialogs), `internal/<command>/`, `internal/proc/`
   (starting and stopping supervised processes: the worker, its children, a background run's child in its
   own process group or, on Windows, a kill-on-close job object), `internal/worker/` (the machine's worker:
@@ -127,11 +131,11 @@ code that runs, and the release check would warn at every session start.
 - Work on a branch, a release branch included, in a `git worktree`, and keep the checkout a development setup
   loads on `main`: every session on that device runs the checkout as it is, so switching its branch changes what
   they run.
-- To run a `bin/` script by hand against scratch folders, `export CLAUDE_HOME=<scratch>/.claude
+- To run a `scripts/` command by hand against scratch folders, `export CLAUDE_HOME=<scratch>/.claude
   JEEVES_DATA=<scratch>/data` (and `JEEVES_HOST=<name>` to act as another host) first; never put `env ...`
   in a variable and run `$VAR cmd`, which zsh (the macOS shell) does not split.
 - To check a change to skill text, have an agent follow the skill against scratch folders (those variables
-  exported, the worktree's `bin/` on the PATH) with a made-up session and memories that hit each case; it
+  exported, the worktree's `scripts/` on the PATH) with a made-up session and memories that hit each case; it
   finds unclear passages the tests can't. For text that only directs decisions, an agent that reads the
   skill and applies it to sample requests, running nothing, is quicker and finds the same kind of gaps.
   Some tests grep skill text, so rewording a skill can fail them.
@@ -150,9 +154,9 @@ code that runs, and the release check would warn at every session start.
   `--config` not applied; seen 2026-11-19): `claude plugin marketplace add WinuxNomacs/jeeves`
   and `claude plugin install jeeves@jeeves --config data_repo=<scratch>` (the published version); after the
   new tag's pin is pushed, `claude plugin marketplace update jeeves` and `claude plugin update jeeves@jeeves`,
-  then check `<scratch>/plugins/cache/jeeves/jeeves/<version>/` and run its `bin/jeeves-verify --trust` and
-  `bin/jeeves-verify` with `CLAUDE_HOME=<scratch>` (Claude Code adds an `.in_use/` folder there; verify skips it). For scripts, also run the last tag's `bin/`
-  (a `git worktree` of it) against a scratch data repo, then the new `bin/` on the state it wrote.
+  then check `<scratch>/plugins/cache/jeeves/jeeves/<version>/` and run its `scripts/jeeves-verify --trust` and
+  `scripts/jeeves-verify` with `CLAUDE_HOME=<scratch>` (Claude Code adds an `.in_use/` folder there; verify skips it). For scripts, also run the last tag's commands
+  (a `git worktree` of it) against a scratch data repo, then the new ones on the state it wrote.
 
 ## Rules for the code
 

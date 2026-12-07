@@ -252,7 +252,11 @@ Still visible on GitHub: file names (including the project paths of memories), s
 
 ## Commands
 
-The plugin's `bin/` is on the PATH of Claude's Bash tool, so Claude (or you, by giving the full path) runs:
+The commands are in the plugin's `scripts/` folder, not on the PATH: the skills run each by its full path
+(`${CLAUDE_PLUGIN_ROOT}/scripts/<name>`, filled in when a skill loads), and their allow rules name that
+path, so only a Jeeves skill runs them without asking. You can run them by that path too. Before 2.1 they
+were in `bin/`, which put them on the PATH of every session's Bash tool; an allow rule you added for a
+bare `jeeves-` name is no longer used and can be removed.
 
 | Command | Direction | What it does |
 |---|---|---|
@@ -261,6 +265,7 @@ The plugin's `bin/` is on the PATH of Claude's Bash tool, so Claude (or you, by 
 | `jeeves-restore [<host> [--memories]]` | data repo → `~/.claude` | Copies a device's backup onto this machine, saving replaced files under `.sync-state/overwritten/`. Without a host, prints this machine's host name and the hosts with a backup. |
 | `jeeves-cleanup <days>` | data repo → origin | Folds the history older than `<days>` days into one root commit (same files) and force-pushes `main` with a lease; `--dry-run <days>` only says what it would do; `--all` folds all of it (after encrypting); `--auto` is what the session-start hook runs. |
 | `jeeves-check` | (read-only) | What setup needs to know: OS, git, the GitHub CLI and sign-in, an SSH key GitHub accepts, how to install the CLI here, the key store, the data repo folder's state. |
+| `jeeves-allow status \| decline` | (read-only, but `decline`) | Whether `settings.json` holds the allow rules for the data repo's `home/` (`present`, `missing`, `declined`, `unreadable`) and the rules; `decline` remembers on this device that you said no, so they are not offered again. |
 | `jeeves-encrypt status` / `on` / `unlock` / `lock` / `passphrase` | data repo, key store | Encryption: its state on this device; turn it on; put the key in this device's credential store, or remove it; set a new passphrase. Asks for the passphrase in a dialog (`--terminal` in your own terminal). |
 | `jeeves-github find` / `create <name>` | GitHub | Lists your data repos on GitHub (topic `jeeves-data`, or named `jeeves-data`), or creates a private one with that topic, through the GitHub CLI. |
 | `jeeves-init <folder> [<url>]` | (new repo) | Creates an empty data repo (`.gitignore`, `.gitattributes`, README), optionally with a remote. |
@@ -373,9 +378,9 @@ project or a `JEEVES_DATA=` prefix, so commands written that way would each ask 
 
 ## What Jeeves runs, sends and changes
 
-Everything Jeeves does runs from the commands in `bin/` and from the skills' instructions to Claude. The
+Everything Jeeves does runs from the commands in `scripts/` and from the skills' instructions to Claude. The
 commands are one compiled Go program, except `jeeves-verify` (a bash script that checks the plugin's files
-against its signed release); each `bin/` script runs the build for your system from `dist/`: macOS and
+against its signed release); each script in `scripts/` runs the build for your system from `dist/`: macOS and
 Linux on Intel/AMD or ARM, and Windows on Intel/AMD. Elsewhere a command stops and says so, and the hooks
 do nothing (the session-start one says once why).
 The programs are built from `cmd/` and `internal/` in this repo with the Go standard library, [age](https://github.com/FiloSottile/age) (`filippo.io/age`, for
@@ -436,7 +441,11 @@ config, again only on a yes.
     projects that exist here; every file replaced is kept under the data repo's `.sync-state/overwritten/`.
   - **Permission settings:** besides a restore, only when you say yes at the end of `/jeeves:setup`, which
     adds two `permissions.deny` rules to `settings.json` so no session's Edit or Write tool can change the
-    installed plugin or its trusted key. Nothing else in Jeeves adds, removes or changes permissions or
+    installed plugin or its trusted key; and when you say yes to the offer in `/jeeves:setup` (or, once per
+    device, in `/jeeves:update`), two `permissions.allow` rules that let its skills read and edit the data
+    repo's `home/` without asking (`Read(//<data repo>/home/**)` and `Edit(//<data repo>/home/**)`).
+    Claude adds them with the Edit tool, so you see the change. A no is remembered in
+    `~/.claude/jeeves/allow-declined`. Nothing else in Jeeves adds, removes or changes permissions or
     hooks in your settings.
 - Project `CLAUDE.md` files: from `/jeeves:update` and `/jeeves:review`, committed in that project's git
   (never pushed unless its own CLAUDE.md allows it); each change is reported with its revert.
@@ -503,8 +512,7 @@ for `v*`; the release key kept out of the plugin and backed up offline.
 
 ## Install
 
-Requirements: Claude Code (the CLI or an IDE extension; claude.ai and Cowork don't install plugins with a
-`bin/` folder), git and bash, on macOS or Linux (Intel/AMD or ARM) or Windows (Intel/AMD). On Windows: Git for Windows, since Claude Code runs hooks and its Bash tool in
+Requirements: Claude Code (the CLI or an IDE extension), git and bash, on macOS or Linux (Intel/AMD or ARM) or Windows (Intel/AMD). On Windows: Git for Windows, since Claude Code runs hooks and its Bash tool in
 Git Bash. Claude Code must be recent enough for plugin options: an older one refuses the plugin with
 `Unrecognized keys: "displayName", "userConfig"`; run `claude update` first (2.1.304 is known to work).
 
@@ -628,7 +636,8 @@ On each device you want it gone from:
      at hand);
    - the deny rules setup offered to add to `permissions.deny` in `~/.claude/settings.json`,
      `Edit(~/.claude/plugins/**)` and `Edit(~/.claude/jeeves/**)` (the first protects every plugin, so
-     you may want to keep it).
+     you may want to keep it), and the allow rules it offered for the data repo's `home/` in
+     `permissions.allow`.
 
 Your `~/.claude` files (CLAUDE.md, agents, commands, skills) stay as they are, and so do the data repo
 folder and its copy on GitHub: delete those yourself if you no longer want the backup or the history.
