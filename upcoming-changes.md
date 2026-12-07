@@ -2,8 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Pre-release review fixes (below, "Pre-release review 2026-12-07": every verified finding,
-  the user's decision) · 2. Release 2.1.0: the upgrade smoke test from 2.0.3 on the signed release branch
+- **Up next:** 1. Release 2.1.0: the upgrade smoke test from 2.0.3 on the signed release branch
   (the user asked for it), then the user's live check on Windows (below, "Windows checks for 2.1.0")
 - **The user's, any time:** submit the current release (2.0.3) in the Anthropic portal (blocked by the `bin/` warning until "Commands out of bin/") (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
@@ -210,6 +209,13 @@ Read in code:
     update and review. Fix: `Read(~/.claude/projects/*/memory/**)` in both.
 22. `/jeeves:review` does not hold background runs (`jeeves-auto hold`/`release`), as update does.
 23. Smoke guard watches `$HOME/.claude` even when the real config uses `CLAUDE_CONFIG_DIR`.
+
+**Done** (2026-12-07): every finding above, each on its own `fix/` branch with a test seen failing on the old
+code, merged into `main` (f29f147, pushed; full suite 202 passed, 0 failed): `fix/encryption-downgrade` (1),
+`fix/snapshot-safety` (2-4, 20: `commit.gpgsign=false` pinned; fetch and push already run without
+`JEEVES_AGE_KEY`), `fix/auto-hardening` (6, 8-11), `fix/skill-permissions` (5, 13-15, 21, 22),
+`fix/record-journal` (7), `fix/scan-tokens` (17), `fix/age-check` (18: `lib.IsAgeFor`; the filter reads the
+key from the store when no command loaded it), `fix/verify-hashes` (19), `fix/release-tooling` (12, 16, 23).
 
 Dropped after checking: "a rule ending in ` *` does not match the bare command" (probed headless
 2026-12-07: it matches). Design limits kept, already disclosed: incoming `home/CLAUDE.md` is not held;
@@ -1394,6 +1400,8 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Pre-release review fixes** (2026-12-07): findings 1-23, details above under "Pre-release review
+  2026-12-07".
 - **Commands out of bin/** (2026-12-07, `feat/scripts-dir`): `scripts/` holds the launchers and `launch.sh`;
   skills run commands by `${CLAUDE_PLUGIN_ROOT}/scripts/` path, alone in a Bash call, with matching allow
   rules; Read rules for `steps.md` (`Read(/${CLAUDE_SKILL_DIR}/steps.md)`, two slashes once filled in) and
