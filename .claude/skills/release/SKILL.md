@@ -74,13 +74,21 @@ Checklist:
 
 ```bash
 for f in bin/* lib/*.sh tests/run.sh; do bash -n "$f" || echo "FAIL $f"; done
-claude plugin validate --strict .claude-plugin/plugin.json   # '.' would check only the marketplace
+claude plugin validate .claude-plugin/plugin.json            # '.' would check only the marketplace
+out=$(claude plugin validate --strict .claude-plugin/plugin.json 2>&1) || {
+  grep -q "Found 1 warning" <<< "$out" && grep -q "refuses a plugin with files in its bin/" <<< "$out" \
+    && echo "strict: only the bin/ warning (allowed, see below)" || { echo "$out"; echo "FAIL strict"; }; }
 claude plugin validate .claude-plugin/marketplace.json
 export GOTOOLCHAIN=local
 test -z "$(gofmt -l cmd internal)" && go vet ./... && go test ./...
 bash .claude/skills/release/build-go.sh --check   # dist/ must be a build of this source, byte for byte
 bash tests/run.sh
 ```
+
+`--strict` may fail on one warning only: Claude Code 2.1.337 and later warn that claude.ai refuses a plugin with
+files in `bin/`. Installs still load it, and `bin/` is what puts the commands on the Bash tool's PATH; the
+user allowed that warning until the commands move out of `bin/` (the user's decision, 2026-12-06; the phase in
+`upcoming-changes.md`). Any other warning fails the step.
 
 Report the suite's count ("N passed, 0 failed") and confirm it did not print "skip encryption tests" and that
 the parity tests ran (no "skip: no Go build in dist/"). If `--check` fails, a Go change was committed without
