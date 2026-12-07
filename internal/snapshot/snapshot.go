@@ -146,7 +146,7 @@ func (s *run) main(a lib.DataRepoArg) int {
 		return 0
 	}
 	if o.hook {
-		verify := lib.Command(lib.NativePath(e.Root())+"/bin/jeeves-verify", "--hook")
+		verify := lib.Command(lib.NativePath(e.Root())+"/scripts/jeeves-verify", "--hook")
 		var out bytes.Buffer
 		verify.Stdout, verify.Stderr = &out, &out
 		vrc := lib.ExitCode(verify.Run())

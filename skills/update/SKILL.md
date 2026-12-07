@@ -11,35 +11,38 @@ description: >-
   settings.json or keybindings.json: those are per device.
 argument-hint: "[change to make, or nothing to sync]"
 allowed-tools:
-  - Bash(jeeves-verify)
-  - Bash(jeeves-verify --trust)
-  - Bash(jeeves-auto hold)
-  - Bash(jeeves-auto release)
-  - Bash(jeeves-auto queue)
-  - Bash(jeeves-auto queue clear *)
-  - Bash(jeeves-status *)
-  - Bash(jeeves-snapshot)
-  - Bash(jeeves-snapshot --no-pull)
-  - Bash(jeeves-snapshot --force:*)
-  - Bash(jeeves-apply)
-  - Bash(jeeves-apply --force:*)
-  - Bash(jeeves-apply --show)
-  - Bash(jeeves-apply --accept:*)
-  - Bash(jeeves-memories:*)
-  - Bash(jeeves-scan)
-  - Bash(jeeves-risk)
-  - Bash(jeeves-git status *)
-  - Bash(jeeves-git log *)
-  - Bash(jeeves-git diff *)
-  - Bash(jeeves-git show *)
-  - Bash(jeeves-git cat-file *)
-  - Bash(jeeves-git ls-files *)
-  - Bash(jeeves-commit -m *)
-  - Bash(jeeves-commit --branch pref/*)
-  - Bash(jeeves-merge *)
-  - Bash(jeeves-revert *)
-  - Bash(jeeves-push)
-  - Bash(jeeves-push --accept *)
+  - Read(~/.claude/CLAUDE.md)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto hold)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto release)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto queue)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto queue clear *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow status)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow decline)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot --no-pull)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot --force:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --force:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --show)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --accept:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-memories:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-scan)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-risk)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git log *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git diff *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git show *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git cat-file *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git ls-files *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-commit -m *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-commit --branch pref/*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-merge *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-revert *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-push)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-push --accept *)
   - Bash(git rev-parse --show-toplevel)
   - Bash(git switch -c claude-md/*)
   - Bash(git switch -)
@@ -50,6 +53,12 @@ allowed-tools:
 ---
 
 # Jeeves: update the global preferences
+
+**Jeeves's commands** (`jeeves-status`, `jeeves-git` and the rest) are in `${CLAUDE_PLUGIN_ROOT}/scripts/`,
+not on the PATH. Run each as `"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-<name>" <arguments>`, alone in its Bash
+call: no `cd`, `;`, `&&`, `|`, variable or `echo` around it, so this skill's allow rules match it (anything
+else asks the user). A bare `jeeves-<name>` in this text, in a file it sends you to, or in a command's
+message means that path.
 
 Request: $ARGUMENTS
 
@@ -90,7 +99,7 @@ ends from here, stopped early included, run `jeeves-auto release` last.
 
 The live files are in `~/.claude`. The data repo keeps the shared ones under `home/` (`CLAUDE.md`, `agents/`,
 `commands/`, `skills/` but not `skills/synced/`) and each device's backup of its memories under
-`hosts/<host>/`, with history in git. The `jeeves-` commands are on the Bash PATH.
+`hosts/<host>/`, with history in git.
 
 ## Voice
 
@@ -271,7 +280,15 @@ device is locked, stop and point the user to `/jeeves:encryption`. If it says Je
 repo is not a git repository, stop and tell the user to run `/jeeves:setup` (after setting the plugin option
 `data_repo` if it is empty). Never clone or create the data repo here: setup also offers to restore another
 machine's backup, which only it can do before the first sync. Otherwise go on: that command also records
-the data repo for this device, so later commands find it on their own. Run the `jeeves-` scripts bare.
+the data repo for this device, so later commands find it on their own.
+When the user ran this skill (not in Auto mode), run `jeeves-allow status`. Only if it says `allowrules missing`,
+offer once on this device (AskUserQuestion, together with this run's other questions): allow rules that let
+Jeeves read and edit the data repo's shared files without asking each time, the `rule` lines it printed,
+added to `permissions.allow` in the user's settings (`~/.claude/settings.json`, or `settings.json` in
+`CLAUDE_CONFIG_DIR` when that is set), keeping every rule already there. Options: "Add them"
+(recommended: they cover only the data repo's `home/`) and "No, don't ask again" (`jeeves-allow decline`).
+On a yes, add them with the Edit tool (the user sees the change). `present`, `declined` or `unreadable`:
+say nothing.
 Read the data repo's history with `jeeves-git <arguments>`, which only reads (`log`, `show`, `diff`,
 `status`, `cat-file`, `ls-files` and the like); change it only through `jeeves-commit`, `jeeves-merge`,
 `jeeves-revert` and `jeeves-push`, which check what they are given: `jeeves-commit [--branch

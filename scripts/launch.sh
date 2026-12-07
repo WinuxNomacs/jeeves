@@ -1,4 +1,4 @@
-# Sourced by each bin/ wrapper as `. <bin>/../lib/launch.sh <command> "$@"`, with jeeves_bin set to the
+# Sourced by each scripts/ wrapper as `. <scripts>/launch.sh <command> "$@"`, with jeeves_bin set to the
 # wrapper's folder (as the wrapper found it): runs the Go build, dist/jeeves-<os>-<arch>[.exe] <command>, in
 # place of this shell (exec), so a signal sent to the caller's PID reaches the program and a lock file holds
 # a PID Git Bash's kill -0 knows (on Windows Git Bash keeps a stand-in process with this shell's PID while
@@ -9,7 +9,7 @@
 jeeves_cmd=$1; shift
 jeeves_args=" $* "
 
-# The plugin folder as `cd <bin>/.. && pwd` gives it (logical: . and .. removed by name, symlinks kept), so a
+# The plugin folder as `cd <scripts>/.. && pwd` gives it (logical: . and .. removed by name, symlinks kept), so a
 # path the Go build records (git's filter settings) reads the same however the wrapper was called.
 jeeves_root() {
   local p=${jeeves_bin//\\//} seg IFS=/ out=() d

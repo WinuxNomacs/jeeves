@@ -7,24 +7,34 @@ description: >-
 argument-hint: "[git URL of an existing data repo]"
 disable-model-invocation: true
 allowed-tools:
-  - Bash(jeeves-check *)
-  - Bash(jeeves-verify --trust)
-  - Bash(jeeves-github find)
-  - Bash(jeeves-encrypt status)
-  - Bash(jeeves-status *)
-  - Bash(jeeves-restore)
-  - Bash(jeeves-git status *)
-  - Bash(jeeves-git log *)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/encryption/steps.md)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/restore/steps.md)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-check *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow status)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow decline)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-github find)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-encrypt status)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-restore)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git log *)
 ---
 
 # Jeeves: set up this machine
+
+**Jeeves's commands** (`jeeves-status`, `jeeves-git` and the rest) are in `${CLAUDE_PLUGIN_ROOT}/scripts/`,
+not on the PATH. Run each as `"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-<name>" <arguments>`, alone in its Bash
+call: no `cd`, `;`, `&&`, `|`, variable or `echo` around it, so this skill's allow rules match it (anything
+else asks the user). A bare `jeeves-<name>` in this text, in a file it sends you to, or in a command's
+message means that path.
 
 Argument (a URL of an existing data repo, or nothing): $ARGUMENTS
 
 Jeeves keeps the user's shared global preferences (`~/.claude/CLAUDE.md`, `agents/`, `commands/`, `skills/`)
 in a private git repo of their own, the **data repo**, under `home/`, and each machine's backup of its
 memories under `hosts/<host>/`. The commands `jeeves-check`,
-`jeeves-github`, `jeeves-status`, `jeeves-restore`, `jeeves-init` and `jeeves-encrypt` are on the Bash PATH.
+`jeeves-github`, `jeeves-status`, `jeeves-restore`, `jeeves-init` and `jeeves-encrypt` are Jeeves's own commands, run by path as below.
 
 ## Voice
 
@@ -115,7 +125,7 @@ The folder on this machine is the `datarepo` path.
   can't be read. Options: "Yes, encrypt it", "Not now (/jeeves:encryption later)". On a yes, follow the encryption
   steps ("First: the state", then "Turn on") with these changes: no sync first, no question again, and no
   `jeeves-cleanup --all` (there is no history to remove yet). First run
-  `jeeves-status --data-repo "<datarepo path>"`: it records the data repo, so the commands find it bare.
+  `jeeves-status --data-repo "<datarepo path>"`: it records the data repo, so the commands find it on their own.
   Where those steps stop or the user turns something down (a credential store to set up first, a cancelled
   dialog not retried), only the encryption ends: say the data repo is not encrypted yet
   and that `/jeeves:encryption` turns it on later, then go on with step 4.
@@ -129,7 +139,7 @@ The folder on this machine is the `datarepo` path.
 ## Step 4 of 5: Memories from another machine
 
 **Always ask; never skip this step.** If `jeeves-status --data-repo "<datarepo path>"` has not
-run since step 3, run it now: it records the data repo for this device, so later commands find it bare (run
+run since step 3, run it now: it records the data repo for this device, so later commands find it on their own (run
 git in it as `jeeves-git <arguments>`, never with a `cd` into it). Run `jeeves-restore`: it prints `this host: <name>` and
 `backups: <hosts>`. Whether `<name>` is listed says nothing: the session-start snapshot backs this machine up
 before setup runs. When the list names any host other than `<name>`, stop and ask the user with the
@@ -163,6 +173,12 @@ When Claude Code's folder is not `~/.claude` (`CLAUDE_CONFIG_DIR` is set), write
 two leading slashes instead (`Edit(//<that folder>/plugins/**)`): a `~/` rule does not follow it. Say in
 one line what they do not cover: a script a session runs can still write there; the session-start check
 reports such a change. Options: "Add them" (recommended) and "Not now".
+
+Then run `jeeves-allow status`. If it says `allowrules missing`, offer the allow rules it printed (`rule`
+lines), for `permissions.allow` in the same file, keeping every rule there: they let Jeeves read and edit
+the data repo's shared files (its `home/`) without asking each time. Options: "Add them" (recommended)
+and "No, don't ask again" (`jeeves-allow decline`, so `/jeeves:update` does not offer them either). On a
+yes, add them with the Edit tool.
 
 Report in a few lines: where the data repo is (folder and GitHub repo), whether anything was restored, what
 the first sync merged or installed, and what happens from now on: a snapshot at every session start and after

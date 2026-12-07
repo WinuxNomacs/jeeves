@@ -22,7 +22,7 @@ until the user says so for this release.
 ## 2. What changed
 
 `git diff --stat v<last>..main` (the last release's merge if it has no tag) and `git log --oneline` over the
-same range. Sort the changes into: scripts (`bin/`, `lib/`), hooks (`hooks/hooks.json`, hook modes),
+same range. Sort the changes into: scripts (`scripts/`), hooks (`hooks/hooks.json`, hook modes),
 skill text (`skills/`), saved state or data repo layout (`.sync-state/`, `home/`, `hosts/`, `jeeves.conf`,
 git config and attributes the scripts write), manifests, tests, docs. The sorting picks the checks in
 step 5.
@@ -73,11 +73,8 @@ Checklist:
 ## 4. Checks, always
 
 ```bash
-for f in bin/* lib/*.sh tests/run.sh; do bash -n "$f" || echo "FAIL $f"; done
-claude plugin validate .claude-plugin/plugin.json            # '.' would check only the marketplace
-out=$(claude plugin validate --strict .claude-plugin/plugin.json 2>&1) || {
-  grep -q "Found 1 warning" <<< "$out" && grep -q "refuses a plugin with files in its bin/" <<< "$out" \
-    && echo "strict: only the bin/ warning (allowed, see below)" || { echo "$out"; echo "FAIL strict"; }; }
+for f in scripts/* tests/run.sh; do bash -n "$f" || echo "FAIL $f"; done
+claude plugin validate --strict .claude-plugin/plugin.json   # '.' would check only the marketplace
 claude plugin validate .claude-plugin/marketplace.json
 export GOTOOLCHAIN=local
 test -z "$(gofmt -l cmd internal)" && go vet ./... && go test ./...
@@ -85,10 +82,8 @@ bash .claude/skills/release/build-go.sh --check   # dist/ must be a build of thi
 bash tests/run.sh
 ```
 
-`--strict` may fail on one warning only: Claude Code 2.1.337 and later warn that claude.ai refuses a plugin with
-files in `bin/`. Installs still load it, and `bin/` is what puts the commands on the Bash tool's PATH; the
-user allowed that warning until the commands move out of `bin/` (the user's decision, 2026-12-06; the phase in
-`upcoming-changes.md`). Any other warning fails the step.
+`--strict` passes with no warning (2.1.0 moved the commands out of `bin/`, which Claude Code 2.1.337 and later
+warn about: claude.ai refuses a plugin with files there).
 
 Report the suite's count ("N passed, 0 failed") and confirm it did not print "skip encryption tests" and that
 the parity tests ran (no "skip: no Go build in dist/"). If `--check` fails, a Go change was committed without
@@ -103,12 +98,12 @@ Run each that applies; say which were skipped and why.
 - **Scripts:** the suite under Windows Git Bash from a copy on `C:` (see `.claude/CLAUDE.md`).
 - **macOS- or Windows-only code** (Keychain, Credential Manager, dialogs): ask the user for a live run on
   that machine, with the exact commands.
-- **Code or saved state:** the upgrade rehearsal: the last release's `bin/` (a `git worktree` of its
-  merge) against a scratch data repo, then the new `bin/` on the state it wrote
+- **Code or saved state:** the upgrade rehearsal: the last release's commands (a `git worktree` of
+  its merge) against a scratch data repo, then the new ones on the state it wrote
   (`bash .claude/skills/release/rehearse.sh <scratch> v<last>`: plain and encrypted, two devices, one left on
   the old release; add checks there for what the release changes); and the published plugin
   in a scratch `CLAUDE_CONFIG_DIR` (see `.claude/CLAUDE.md`). After step 9's pin, that copy's `dist/`
-  builds keep their executable bit, its `bin/jeeves-status` runs the Go build (no "running the bash
+  builds keep their executable bit, its `scripts/jeeves-status` runs the Go build (no "running the bash
   version" note), and its `jeeves-verify` passes.
 - **Scripts, hooks, the skills' commands or the plugin layout:** offer the upgrade smoke test
   (`.claude/skills/upgrade-smoke/`: real sessions through the upgrade); it runs only on the user's word.

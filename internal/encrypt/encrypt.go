@@ -183,7 +183,7 @@ func (x *run) ask(msg string) (string, int) {
 	p, err := lib.AskPassphrase(msg, x.terminal)
 	if errors.Is(err, lib.ErrNoDialog) {
 		x.sayErr("no password dialog can be shown here; in your own terminal, run:")
-		x.sayErr("  JEEVES_DATA=%s %s %s --terminal", lib.ShellQuote(x.r.ShellDir), lib.ShellQuote(x.e.Root()+"/bin/jeeves-encrypt"), x.cmd)
+		x.sayErr("  JEEVES_DATA=%s %s %s --terminal", lib.ShellQuote(x.r.ShellDir), lib.ShellQuote(x.e.Root()+"/scripts/jeeves-encrypt"), x.cmd)
 		return "", 3
 	}
 	if err != nil || p == "" {

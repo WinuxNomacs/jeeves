@@ -114,7 +114,7 @@ func (s *state) hookStop(stdin io.Reader) int {
 	}
 	// Detached, through the wrapper (so the run's lock PID is one the bash scripts can check): it outlives
 	// this hook and the session; its output goes nowhere.
-	c := lib.Command(s.e.Root()+"/bin/jeeves-auto", "run", sid, tp, folder)
+	c := lib.Command(s.e.Root()+"/scripts/jeeves-auto", "run", sid, tp, folder)
 	c.Env = scrubbed(os.Environ(), "supervisor")
 	c.Stdin, c.Stdout, c.Stderr = nil, nil, nil
 	// Not in the session's folder (the user's project): a run lives for minutes, and on Windows a process's

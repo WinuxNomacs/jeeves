@@ -16,7 +16,7 @@ type Env struct {
 	Home       string // $HOME
 	ClaudeHome string // CLAUDE_HOME, else CLAUDE_CONFIG_DIR, else $HOME/.claude
 	Host       string // this device's name in the data repo
-	// Root gives the plugin folder (bin/ and lib/ are under it) in the scripts' form. A function, so the
+	// Root gives the plugin folder (scripts/ is under it) in the scripts' form. A function, so the
 	// conversion (a cygpath run on Windows, about 150 ms there) happens only when a command needs it.
 	Root func() string
 }

@@ -221,7 +221,7 @@ func (r *Repo) Unlocked() bool {
 // CryptSetup points git at this plugin's jeeves-crypt (the path changes with each plugin version), as
 // lib.sh's crypt_setup does, writing the settings only when they differ.
 func (r *Repo) CryptSetup(e Env) {
-	bin := e.Root() + "/bin/jeeves-crypt"
+	bin := e.Root() + "/scripts/jeeves-crypt"
 	want := []string{
 		`filter.jeeves.process ` + ShellQuote(bin) + ` process`,
 		`filter.jeeves.clean ` + ShellQuote(bin) + ` clean %f`,
