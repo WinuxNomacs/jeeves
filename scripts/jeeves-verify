@@ -76,14 +76,16 @@ if [ ! -s "$SIGNERS" ]; then
 fi
 
 problems=()
+nosig=0
 cd "$ROOT" || exit 1
 if [ ! -f MANIFEST ] || [ ! -f MANIFEST.sig ]; then
   problems+=("no signed MANIFEST in $ROOT (a copy stripped of it, or a version from before signed releases)")
 else
   mh=$("${SHA256[@]}" < MANIFEST | awk '{ print $1 }')
   if [ "$(cat "$STATE/verified-manifest" 2>/dev/null)" != "$mh" ]; then
+    # Without -Y the signature waits, but the files are still checked against the MANIFEST.
     if ! sshsig; then
-      say "$NO_SSHSIG (the files were not checked either)"; exit 3
+      nosig=1
     elif ssh-keygen -Y verify -f "$SIGNERS" -I "$NS" -n "$NS" -s MANIFEST.sig < MANIFEST >/dev/null 2>&1; then
       printf '%s\n' "$mh" > "$STATE/verified-manifest.tmp" && mv "$STATE/verified-manifest.tmp" "$STATE/verified-manifest"
     else
@@ -113,9 +115,13 @@ else
 fi
 
 if [ ${#problems[@]} = 0 ]; then
+  if [ $nosig = 1 ]; then
+    say "$NO_SSHSIG (every file matches the MANIFEST, whose signature is unchecked)"; exit 3
+  fi
   [ $mode = hook ] || say "verified: every file in $ROOT is the signed release's"
   exit 0
 fi
+[ $nosig = 1 ] && problems+=("(and the MANIFEST's signature could not be checked: $NO_SSHSIG)")
 say "the installed plugin differs from its signed release ($ROOT), so Jeeves's hooks do nothing:"
 for p in "${problems[@]}"; do echo "  $p"; done
 echo "  Reinstall it (claude plugin uninstall jeeves@jeeves, then install) and ask Claude to look at what changed;"
