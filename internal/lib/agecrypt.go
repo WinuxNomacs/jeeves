@@ -42,6 +42,21 @@ func IsAge(data []byte) bool {
 	return false
 }
 
+// IsAgeFor is IsAge, and with the data repo's key at hand (key not ""), also that the key decrypts it: text
+// shaped like age output but not for this key (a decoy, someone else's file) is plain text to be encrypted,
+// and must not pass the filter or a push as it is. Without the key (git run by hand on a locked device),
+// the shape alone.
+func IsAgeFor(data []byte, key string) bool {
+	if !IsAge(data) {
+		return false
+	}
+	if key == "" {
+		return true
+	}
+	_, err := DecryptWith(key, data)
+	return err == nil
+}
+
 func isBase64(b []byte) bool {
 	if len(b) == 0 {
 		return false
