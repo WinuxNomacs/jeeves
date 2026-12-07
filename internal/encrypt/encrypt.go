@@ -260,6 +260,7 @@ func (x *run) undoOn(rec string) {
 	os.Remove(x.r.Dir + "/recipient")
 	os.Remove(x.r.Dir + "/identity.age")
 	os.Remove(x.r.CryptDir + "/unlocked")
+	os.Remove(x.r.CryptDir + "/encrypted") // never encrypted after all: a plain origin stays welcome
 	os.RemoveAll(x.r.CryptDir + "/clean")
 	x.e.StoreDelete(x.kind(), rec)
 	os.Unsetenv("JEEVES_AGE_KEY")
@@ -299,6 +300,7 @@ func (x *run) on() int {
 		return 1
 	}
 	x.r.CryptSetup(x.e)
+	x.r.MarkEncrypted()
 	x.r.Out("add", "--renormalize", ".")
 	x.r.Out("add", "--", "recipient", "identity.age", ".gitattributes")
 	// Nothing under home/ or hosts/ may be staged in plain text.
@@ -391,6 +393,7 @@ func (x *run) unlock() int {
 	}
 	os.Setenv("JEEVES_AGE_KEY", key)
 	x.r.CryptSetup(x.e)
+	x.r.MarkEncrypted()
 	// Files a clone wrote before git could decrypt them: checked out again, decrypted.
 	if x.r.Encrypted() {
 		var raw []string

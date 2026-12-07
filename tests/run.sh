@@ -1885,6 +1885,29 @@ is_encrypted_blob() { [ "$(git -C "$1" cat-file -p "$2" | head -c 21)" = "age-en
 as_b() { JEEVES_HOST=hostb CLAUDE_HOME=$W/claudeB JEEVES_DATA=$W/repoB JEEVES_KEY_DIR=$W/keysB "$@"; }
 device_b() { mkdir -p "$W/claudeB"; git clone -q -c core.autocrlf=false "$W/remote.git" "$W/repoB" 2>/dev/null; }
 
+t_a_pushed_commit_that_drops_encryption_is_refused() {
+  crypt_env; snap >/dev/null; encrypt on >/dev/null
+  git -C "$R" push -q origin main 2>/dev/null
+  check "the device marks the data repo as encrypted" [ -s "$R/.git/jeeves/encrypted" ]
+  # Someone else who can push turns encryption off on origin.
+  git clone -q "$W/remote.git" "$W/attacker" 2>/dev/null
+  ( cd "$W/attacker" && git rm -q recipient identity.age && echo '* -text' > .gitattributes \
+    && git -c user.name=x -c user.email=x@x.invalid commit -qam "drop encryption" && git push -q origin main ) 2>/dev/null
+  out=$(snap)
+  check "the snapshot refuses to take it and says why" grep -q "turns the data repo's encryption off" <<< "$out"
+  check "main still holds the recipient" git -C "$R" cat-file -e HEAD:recipient
+  echo "SECRET-PLAIN-NOTE" >> "$W/claude/CLAUDE.md"; snap >/dev/null
+  check "a later change is still stored encrypted" is_encrypted_blob "$R" HEAD:home/CLAUDE.md
+  out=$("$SRC/scripts/jeeves-merge" origin -m "take it" 2>&1); rc=$?
+  check "jeeves-merge origin refuses it too" bash -c '[ $2 = 1 ] && grep -q "turns the data repo.s encryption off" <<< "$1"' _ "$out" $rc
+  # The same commit taken by hand: the scan still refuses plain text.
+  git -C "$R" -c core.autocrlf=false reset -q --hard origin/main
+  check "(the downgrade is now on main, as if taken by hand)" bash -c '! git -C "$1" cat-file -e HEAD:recipient 2>/dev/null' _ "$R"
+  echo "SECRET-PLAIN-2" >> "$W/claude/CLAUDE.md"; snap >/dev/null
+  "$SRC/scripts/jeeves-scan" >/dev/null 2>&1; rc=$?
+  check "and if it was taken anyway, the scan refuses what is no longer encrypted" [ $rc != 0 ]
+}
+
 t_encrypt_on_keeps_files_encrypted_in_git_and_plain_in_the_working_tree() {
   crypt_env; snap >/dev/null; n=$(commits)
   out=$(encrypt on); rc=$?
@@ -2052,6 +2075,7 @@ t_a_failed_encrypt_on_leaves_nothing_behind_and_a_retry_works() {
   # Encryption that fails on one file, after encrypting the others (and caching their ciphertext).
   JEEVES_TEST_CRYPT_FAIL="agent v1" encrypt on >/dev/null
   check "the flaky run changed nothing" [ ! -e "$R/recipient" ]
+  check "and left no encrypted mark (a plain origin is still taken)" [ ! -e "$R/.git/jeeves/encrypted" ]
   encrypt on >/dev/null
   check "the retry encrypts" [ -s "$R/recipient" ] && [ "$(commits)" = $((n + 1)) ]
   # The key file itself (a Windows age cannot open a <(...) path).
@@ -3605,6 +3629,7 @@ if true; then
   run_test "a corrupted cache entry is dropped, never served" t_a_corrupted_cache_entry_is_dropped_never_served
   run_test "a key store that refuses, and a mismatched identity, change nothing" t_a_key_store_that_refuses_and_a_mismatched_identity_change_nothing
   run_test "encrypt on keeps files encrypted in git and plain in the working tree" t_encrypt_on_keeps_files_encrypted_in_git_and_plain_in_the_working_tree
+  run_test "a pushed commit that turns encryption off is never taken, and the scan still refuses plain text" t_a_pushed_commit_that_drops_encryption_is_refused
   run_test "encrypt on refuses a short or mismatched passphrase, a cancel, and no dialog" t_encrypt_on_refuses_a_short_or_mismatched_passphrase_or_a_cancel
   run_test "a locked clone refuses to sync until unlocked" t_a_locked_clone_refuses_to_sync_until_unlocked
   run_test "a locked device does not take another device's encryption" t_a_locked_device_does_not_take_another_devices_encryption

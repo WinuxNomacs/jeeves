@@ -319,6 +319,8 @@ func (s *run) pullOrigin() {
 	case r.RevParse("HEAD") == r.RevParse("origin/main"):
 	case r.TreeProblem("origin/main") != "":
 		s.say("origin/main is not taken: %s; remove them there (git rm, then commit and push from that device), then sync again", r.TreeProblem("origin/main"))
+	case r.DropsEncryption("origin/main") && r.GitQuiet("merge-base", "--is-ancestor", "origin/main", "HEAD") != nil:
+		s.say("origin/main turns the data repo's encryption off (its recipient file is gone), which Jeeves never does; it is not taken, so nothing is stored or pushed in plain text. If no device of yours meant this, someone else can push to the data repo: check its access on GitHub")
 	case r.EncryptedAt("origin/main") && !r.Unlocked():
 		s.say("another device encrypted the data repo; this device is locked, so its changes are not taken: run /jeeves:encryption")
 	case r.EncryptedAt("origin/main") && !e.LoadKey(r):
