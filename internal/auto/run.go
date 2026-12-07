@@ -876,6 +876,10 @@ func (u *runner) pushScanned() string {
 		if u.r.EncryptedAt("origin/main") && (!u.r.Unlocked() || !u.e.LoadKey(u.r)) {
 			return "locked"
 		}
+		// Nor a commit that turns encryption off.
+		if u.r.DropsEncryption("origin/main") {
+			break
+		}
 		if !u.takeData() {
 			break
 		}

@@ -150,6 +150,7 @@ func FindDataRepo(e Env, a DataRepoArg, stderr io.Writer) (*Repo, error) {
 	if r.Encrypted() || r.Unlocked() {
 		r.CryptSetup(e)
 	}
+	r.MarkEncrypted()
 	if r.Encrypted() && !r.Unlocked() && os.Getenv("ALLOW_LOCKED") != "1" {
 		return nil, &Problem{"the data repo is encrypted and this device is locked: run /jeeves:encryption"}
 	}
@@ -210,6 +211,21 @@ func catTrim(p string) string {
 
 // Encrypted: the working tree is encrypted (has a recipient).
 func (r *Repo) Encrypted() bool { return nonEmpty(r.Dir + "/recipient") }
+
+// WasEncrypted: this device has seen the data repo's working tree encrypted. The marker lives in
+// .git/jeeves, which no pull or merge can remove, so a commit from elsewhere that drops encryption (its
+// recipient file gone) is refused rather than taken, and the secrets scan keeps refusing plain text.
+func (r *Repo) WasEncrypted() bool { return nonEmpty(r.CryptDir + "/encrypted") }
+
+// MarkEncrypted records WasEncrypted while the working tree is encrypted (an older version wrote no mark).
+func (r *Repo) MarkEncrypted() {
+	if r.Encrypted() && !r.WasEncrypted() && os.MkdirAll(r.CryptDir, 0o700) == nil {
+		os.WriteFile(r.CryptDir+"/encrypted", []byte(catTrim(r.Dir+"/recipient")+"\n"), 0o600)
+	}
+}
+
+// DropsEncryption: rev would turn off the encryption this device has seen.
+func (r *Repo) DropsEncryption(rev string) bool { return r.WasEncrypted() && !r.EncryptedAt(rev) }
 
 // Unlocked: this device holds the key (the marker names the recipient, or encryption is coming from
 // origin).

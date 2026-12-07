@@ -145,6 +145,10 @@ func (s *session) mergeOrigin(what string) int {
 		s.say("main already holds origin/main; nothing to merge")
 		return 0
 	}
+	if s.r.DropsEncryption(origin) {
+		s.say("origin/main turns the data repo's encryption off (its recipient file is gone), which Jeeves never does; it is not merged, so nothing is stored or pushed in plain text. If no device of yours meant this, someone else can push to the data repo: check its access on GitHub; nothing merged")
+		return 1
+	}
 	if why := s.r.TreeProblem(origin); why != "" {
 		s.say("origin/main is not merged: %s; remove them there (git rm, then commit and push from that device); nothing merged", why)
 		return 1

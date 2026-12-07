@@ -50,7 +50,8 @@ func Findings(r *lib.Repo, rng string) ([]Finding, int, error) {
 		}
 	}
 	var found []Finding
-	if r.EncryptedAt("main") {
+	// WasEncrypted too: main that dropped encryption must still hold nothing but age files under home/, hosts/.
+	if r.EncryptedAt("main") || r.WasEncrypted() {
 		// Each blob under home/ or hosts/ in the outgoing commits, once, with the first commit that holds it.
 		commits, err := r.Git("rev-list", "--abbrev-commit", rng)
 		if err != nil {
