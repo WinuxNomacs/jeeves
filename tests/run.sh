@@ -407,11 +407,11 @@ t_allow_rules() {
   out=$(al status)
   check "with settings.json allowing nothing: missing" grep -qx "allowrules	missing" <<< "$out"
   check "the read rule names the data repo's home/ by its absolute path" grep -qxF "rule	Read(/$rd/home/**)" <<< "$out"
-  check "and the edit rule the same" grep -qxF "rule	Edit(/$rd/home/**)" <<< "$out"
-  printf '{"permissions":{"allow":["Read(/%s/home/**)"]}}\n' "$rd" > "$W/claude/settings.json"
-  check "one rule of two: still missing" grep -qx "allowrules	missing" <<< "$(al status)"
-  printf '{"model":"x","permissions":{"allow":["Bash(ls)","Read(/%s/home/**)","Edit(/%s/home/**)"]}}\n' "$rd" "$rd" > "$W/claude/settings.json"
-  check "both rules among others: present" grep -qx "allowrules	present" <<< "$(al status)"
+  check "no edit rule is offered (an allow rule covers every session)" bash -c '! grep -q "Edit(" <<< "$1"' _ "$out"
+  printf '{"permissions":{"allow":["Read(/%s/other/**)"]}}\n' "$rd" > "$W/claude/settings.json"
+  check "a rule for another folder: still missing" grep -qx "allowrules	missing" <<< "$(al status)"
+  printf '{"model":"x","permissions":{"allow":["Bash(ls)","Read(/%s/home/**)"]}}\n' "$rd" > "$W/claude/settings.json"
+  check "the rule among others: present" grep -qx "allowrules	present" <<< "$(al status)"
   echo '{"a":1}' > "$W/claude/settings.json"
   check "decline says it is noted" grep -q "not offered again" <<< "$(al decline)"
   check "then: declined" grep -qx "allowrules	declined" <<< "$(al status)"
@@ -1744,6 +1744,12 @@ t_plugin_files() {
   check "update may run the hold's options without a prompt" bash -c 'grep -qF "Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --accept:*)" "$1" && grep -qF "Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --show)" "$1"' _ "$SRC/skills/update/SKILL.md"
   check "the review commits each agreed rule on its own, and update can undo it" bash -c 'grep -q "One commit per agreed rule" "$1" && grep -q "\`review:\` message" "$2"' _ "$sk" "$SRC/skills/update/SKILL.md"
   check "the update skill counts /jeeves as the user running it" grep -q 'its short form `/jeeves`' "$SRC/skills/update/SKILL.md"
+  for s in update review; do
+    check "the $s skill lets git add and commit only a project's CLAUDE.md without a prompt" bash -c '! grep -qE "Bash\(git (add|commit)[^)]*\*\)" "$1" && grep -qF "Bash(git commit -m * -- CLAUDE.md)" "$1"' _ "$SRC/skills/$s/SKILL.md"
+    check "the $s skill reads this device's memories without a prompt" grep -qF "Read(~/.claude/projects/*/memory/**)" "$SRC/skills/$s/SKILL.md"
+    check "the $s skill holds background updates while it works" bash -c 'grep -qF "scripts/jeeves-auto hold)" "$1" && grep -qF "scripts/jeeves-auto release)" "$1" && grep -q "Then \`jeeves-auto hold\`" "$1"' _ "$SRC/skills/$s/SKILL.md"
+  done
+  check "the cleanup skill runs no pipe" bash -c '! grep -q "\`jeeves-[^\`]*|" "$1"' _ "$SRC/skills/cleanup/SKILL.md"
   for k in update setup restore cleanup encryption review; do
     sk=$SRC/skills/$k/SKILL.md
     check "$k skill gets the data repo from the plugin option" grep -q -- '--data-repo "${user_config.data_repo}"' "$sk"

@@ -22,10 +22,11 @@ import (
 	"github.com/WinuxNomacs/jeeves/internal/lib"
 )
 
-// Rules are the allow rules for the data repo r.
+// Rules are the allow rules for the data repo r: reading its shared files only. An allow rule covers
+// every session, so no Edit rule is offered (the user's decision, 2026-12-07).
 func Rules(r *lib.Repo) []string {
 	p := strings.TrimSuffix(r.ShellDir, "/")
-	return []string{"Read(/" + p + "/home/**)", "Edit(/" + p + "/home/**)"}
+	return []string{"Read(/" + p + "/home/**)"}
 }
 
 // Run is `jeeves allow <status|decline>` (with the usual --data-repo).

@@ -150,6 +150,14 @@ projects that exist here, saving this machine's copies first. If they
 pick a host, follow the restore steps with that host before going on. With no other host (a new
 data repo), say there is nothing to restore yet and go on.
 
+Then run `jeeves-allow status`. If it says `allowrules missing`, offer the allow rule it printed (the `rule`
+line; AskUserQuestion), for `permissions.allow` in the user's settings (`~/.claude/settings.json`, or
+`settings.json` in `CLAUDE_CONFIG_DIR` when that is set), keeping every rule already there. Say plainly what
+it does: every session, not only Jeeves, may then read the data repo's shared files (its `home/`) without
+asking; nothing is allowed to edit them. Options: "Add it" (recommended) and "No, don't ask again"
+(`jeeves-allow decline`, so `/jeeves:update` does not offer it either). On a yes, add it with the Edit tool
+(the user sees the change). `present`, `declined` or `unreadable`: say nothing.
+
 ## Step 5 of 5: First sync
 
 Invoke the Skill tool with skill `jeeves:update` and no args (you start it, so it only syncs, without its session
@@ -162,7 +170,8 @@ everything both sides hold and asks before dropping text), installs the result, 
 
 Before the report, offer to protect the plugin (AskUserQuestion; it changes the global settings, so only on
 a yes): deny rules that stop any session's Edit and Write tools from changing the installed plugin or the
-trusted key, added to `permissions.deny` in `~/.claude/settings.json` (keep every rule already there):
+trusted key, added to `permissions.deny` in the user's settings (`~/.claude/settings.json`, or `settings.json` in
+`CLAUDE_CONFIG_DIR` when that is set; keep every rule already there):
 
 ```json
 "Edit(~/.claude/plugins/**)",
@@ -173,12 +182,6 @@ When Claude Code's folder is not `~/.claude` (`CLAUDE_CONFIG_DIR` is set), write
 two leading slashes instead (`Edit(//<that folder>/plugins/**)`): a `~/` rule does not follow it. Say in
 one line what they do not cover: a script a session runs can still write there; the session-start check
 reports such a change. Options: "Add them" (recommended) and "Not now".
-
-Then run `jeeves-allow status`. If it says `allowrules missing`, offer the allow rules it printed (`rule`
-lines), for `permissions.allow` in the same file, keeping every rule there: they let Jeeves read and edit
-the data repo's shared files (its `home/`) without asking each time. Options: "Add them" (recommended)
-and "No, don't ask again" (`jeeves-allow decline`, so `/jeeves:update` does not offer them either). On a
-yes, add them with the Edit tool.
 
 Report in a few lines: where the data repo is (folder and GitHub repo), whether anything was restored, what
 the first sync merged or installed, and what happens from now on: a snapshot at every session start and after
