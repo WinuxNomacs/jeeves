@@ -2,9 +2,9 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Upgrade smoke test (below, "Upgrade smoke test"; planned) · 2. Commands out of `bin/`
-  into `scripts/` (below, "Commands out of bin/"; planned) · 3. Release 2.1.0: the smoke test from 2.0.3
-  (the user asked for it for this release) and the user's live check on Windows
+- **Up next:** 1. Commands out of `bin/` into `scripts/`, with the permission findings of the smoke test
+  (below, "Commands out of bin/"; planned) · 2. Release 2.1.0: the upgrade smoke test from 2.0.3 (the user
+  asked for it for this release) and the user's live check on Windows
 - **The user's, any time:** submit the current release (2.0.3) in the Anthropic portal (blocked by the `bin/` warning until "Commands out of bin/") (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -74,7 +74,29 @@ same (https://code.claude.com/docs/en/skills: `${CLAUDE_PLUGIN_ROOT}` is filled 
   every session (the new test guards it); a session started before an update keeps its old skill text and
   its version's folder (Claude Code keeps the old cache while in use): checked in the scratch upgrade.
 
-## Upgrade smoke test (planned 2026-12-07, the user's request: the move out of `bin/` is a large change)
+## Upgrade smoke test (built 2026-12-07, the user's request: the move out of `bin/` is a large change)
+
+**Built:** `.claude/skills/upgrade-smoke/` (`SKILL.md`, `smoke.sh`). **Proven on 2.0.2 to 2.0.3**
+(2026-12-07, Claude Code 2.1.337): install, old state (encrypted, held skill, background run), the update
+through a scratch marketplace, a session open across it, every skill before and after (no new denial of a
+Jeeves command run alone), mixed devices both ways, rollback (`claude plugin update` goes back down),
+cleanup; the guard clean after each step. Cost: 19 headless sessions, 2,675,207 tokens (mostly cache
+reads), plus at least 5 background runs (about 124,000 tokens each) that a 1-minute test interval let
+fire after the baseline sessions: the skill now keeps the interval long except for its one background run.
+
+**Findings (in the published 2.0.2 and 2.0.3; to fix with the `scripts/` move, which rewrites the same
+allow rules):**
+- A fresh session in the default permission mode is denied (interactively: asked) reading
+  `~/.claude/CLAUDE.md` and data repo files (`home/CLAUDE.md`) with Read or `cat`: outside the project
+  and not in the skills' rules. `/jeeves:update` and `/jeeves:review` then stop or ask.
+- Read of `steps.md` under the installed plugin's cache folder is denied for `/jeeves:encryption` and
+  `/jeeves:restore` (the 2026-11-20 check used `--plugin-dir`, where it was allowed). A
+  `Read(${CLAUDE_PLUGIN_ROOT}/skills/**)` rule in their `allowed-tools` (filled in there) should cover
+  it: check headless on an installed copy.
+- Sessions chain commands (`jeeves-verify; echo "exit=$?"; git rev-parse ...`), which no rule matches:
+  the skills should say to run each Jeeves command on its own.
+- `/jeeves:review` runs `/jeeves:update` through the Skill tool, denied in `claude -p` without
+  `--allowedTools Skill` (interactively it asks).
 
 A skill for working on the repo, `.claude/skills/upgrade-smoke/` (`SKILL.md` and its scripts), that runs
 **real Claude Code sessions** on a scratch install through an upgrade from the published release to a
@@ -1299,6 +1321,10 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Upgrade smoke test** (2026-12-07, `feat/upgrade-smoke`; `.claude/skills/upgrade-smoke/`): real Claude
+  Code sessions on a scratch install through an upgrade, proven on 2.0.2 to 2.0.3 (below, "Upgrade smoke
+  test", with its findings). `auto-once` (one background run) was added after the proving run and runs
+  first at 2.1.0. A repo skill: no test in `tests/run.sh`.
 - **Injection docs** (2026-12-02, `docs/threat-model`): README "Security model" (threats, what stands in
   the way, limits, the maintainer's checklist: 2FA, a ruleset on `main`, `v*` tag protection, the release
   key offline), each claim checked in the code. Docs only (the user's choice): no GitHub setting changed.

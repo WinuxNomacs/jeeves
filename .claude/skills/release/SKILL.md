@@ -110,6 +110,8 @@ Run each that applies; say which were skipped and why.
   in a scratch `CLAUDE_CONFIG_DIR` (see `.claude/CLAUDE.md`). After step 9's pin, that copy's `dist/`
   builds keep their executable bit, its `bin/jeeves-status` runs the Go build (no "running the bash
   version" note), and its `jeeves-verify` passes.
+- **Scripts, hooks, the skills' commands or the plugin layout:** offer the upgrade smoke test
+  (`.claude/skills/upgrade-smoke/`: real sessions through the upgrade); it runs only on the user's word.
 - **Go code:** the parity tests and `go test` under Windows Git Bash too (in the copy on `C:`).
 - **Skill text only:** run each changed skill once against scratch folders.
 - **Docs only:** no rehearsal; say so.

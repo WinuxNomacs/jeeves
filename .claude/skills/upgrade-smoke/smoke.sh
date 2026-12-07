@@ -288,8 +288,21 @@ case "$cmd" in
     J a jeeves-snapshot
     J a jeeves-apply --show 2>&1 | grep -q 'smoke-skill' && say "a holds b's skill" || die "a does not hold b's skill"
     J a jeeves-auto on || die "auto on failed"
-    printf 'interval_minutes = 1\nmin_new_chars = 200\n' >> "$D/home-a/.claude/jeeves/auto.conf"
+    # Long, so the other sessions' Stop hooks start no run (each costs about 124,000 tokens); auto-once
+    # shortens it for its one run.
+    printf 'interval_minutes = 600\nmin_new_chars = 200\n' >> "$D/home-a/.claude/jeeves/auto.conf"
     J a jeeves-auto status ;;
+
+  auto-once)
+    # auto-once <name>: one background run, started by a short session's Stop hook; waits for it to end.
+    name=${1:?usage: auto-once <name>}; conf=$D/home-a/.claude/jeeves/auto.conf
+    echo 'interval_minutes = 1' >> "$conf"
+    "$0" "$D" run a "$name" 3 "In about 150 words, explain why tests run before a commit. Use no tools." >/dev/null
+    echo 'interval_minutes = 600' >> "$conf"
+    sleep 5; s=0
+    while [ -e "$D/home-a/.claude/jeeves/auto/run.lock" ] && [ $s -lt 1000 ]; do sleep 10; s=$((s + 10)); done
+    [ ! -e "$D/home-a/.claude/jeeves/auto/run.lock" ] || die "the background run did not end in time"
+    J a jeeves-auto status | sed -n '/last runs/,$p' | sed -n 2p ;;
 
   compare)
     # compare <old run> <new run>: the new run's permission denials that the old one did not have, with the
@@ -304,6 +317,7 @@ def kinds(name):
         ti = x.get("tool_input") or {}
         w = str(ti.get("command") or ti.get("file_path") or json.dumps(ti))
         w = re.sub(re.escape(D) + r"/home-[ab]/\.claude/plugins/cache/jeeves/jeeves/[0-9.]+/(bin|scripts)/", "<cmd>/", w)
+        w = re.sub(re.escape(D) + r"/home-[ab]/\.claude/plugins/cache/jeeves/jeeves/[0-9.]+/", "<plugin>/", w)
         w = re.sub(r"\"?\$\{CLAUDE_PLUGIN_ROOT\}/(bin|scripts)/", "<cmd>/", w).replace(D, "<D>")
         w = re.sub(r"(^|[;&|] *)jeeves-", r"\1<cmd>/jeeves-", w)
         out.add((x.get("tool_name"), w))

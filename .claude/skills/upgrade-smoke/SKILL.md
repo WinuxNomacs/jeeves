@@ -9,8 +9,9 @@ disable-model-invocation: true
 Real Claude Code sessions on a scratch install, through the upgrade installs will get: the published
 release, state written by it, then the candidate through the marketplace, as release step 9 pins it.
 `rehearse.sh` (release step 5) stays: it drives the commands with no Claude Code. Run this only when the
-user asks (their decision, 2026-12-07); it uses their plan usage (a proving run on 2.0.2 to 2.0.3: about
-20 headless sessions; each session's tokens are printed, add them up in the report).
+user asks (their decision, 2026-12-07); it uses their plan usage. The proving run on 2.0.2 to 2.0.3
+(2026-12-07): 19 headless sessions, 2.7 million tokens (mostly cache reads), plus each background run about
+124,000; each session's tokens are printed, add them up in the report.
 
 Everything runs through `smoke.sh <dir> <command>` beside this file. `<dir>` is a new folder (the session's
 scratchpad works); the steps below write it as `$S`, with `SM=.claude/skills/upgrade-smoke/smoke.sh`.
@@ -44,12 +45,9 @@ step. A guard failure (exit 9) stops everything: report it, touch nothing more.
    clears the browser settings) and `/exit`. Never handle the credentials. Then `$SM $S signed-in a`.
 
 3. **State from the old release:** `$SM $S state` (encrypted data repo unlocked on both devices, an incoming
-   skill from b held on a, background updates on for a with a short interval); then a short session whose
-   Stop hook starts a background run, and wait for `run.lock` to go:
-
-   ```bash
-   $SM $S run a old-chat 3 "In about 150 words, explain why tests run before a commit. Use no tools."
-   ```
+   skill from b held on a, background updates on for a with a long interval, so no other session's Stop
+   hook starts a run); then one background run, which `auto-once` starts through a short session's Stop
+   hook and waits for: `$SM $S auto-once old-auto`. Repeat it on the candidate (`new-auto`) in step 7.
 
 4. **Baselines on the old release,** one per skill a user starts, each named `old-<skill>`:
    `$SM $S run a old-update 40 "/jeeves:update <a rule to add>"`, and likewise `/jeeves:autoupdate`,
@@ -65,7 +63,7 @@ step. A guard failure (exit 9) stops everything: report it, touch nothing more.
    $SM $S update a && $SM $S check a [--no-bin]
    ```
 
-   `--no-bin` once the commands have left `bin/`. `check` covers: `jeeves-verify` passes on the cache
+   `--no-bin` once the commands have left `bin/`. `check` runs a snapshot first, then covers: `jeeves-verify` passes on the cache
    folder, the builds are executable, git's filter in the encrypted data repo runs the new version's
    `jeeves-crypt` (rewritten by the first command), `git log -p` runs.
 
@@ -78,6 +76,7 @@ step. A guard failure (exit 9) stops everything: report it, touch nothing more.
      candidate's allow rules do not match. A release blocker.
    - A new denial of a command the session chained itself (`...; ...`, `&&`) or of a Read outside the
      project: the model's choice varies between runs; run the pair once more before calling it.
+   - A denial both versions share is not this release's; record it in `upcoming-changes.md` if new.
    - "gone" lines: denials the candidate no longer has.
 
    Also check, from the scratch files: the session-start hook committed (`$SM $S J a jeeves-git log -3`),
@@ -87,8 +86,8 @@ step. A guard failure (exit 9) stops everything: report it, touch nothing more.
 8. **Mixed devices:** `$SM $S J b jeeves-snapshot` on the old release reads what the candidate pushed, and
    `$SM $S J a jeeves-snapshot` the reverse.
 
-9. **Rollback:** `$SM $S pin <old tag> <its commit sha>`, `$SM $S update a` (if `claude plugin update`
-   does not go back, uninstall and install), then `$SM $S check a` and one `run` of `/jeeves:update`.
+9. **Rollback:** `$SM $S pin <old tag> <its commit sha>`, `$SM $S update a` (`claude plugin update` goes
+   back down, seen 2026-12-07), then `$SM $S check a` and one `run` of `/jeeves:update`.
 
 10. **This device's dev setup** (after the candidate is merged; read only): a fresh `claude -p` in this
     checkout with the inline load lists the Jeeves commands and runs `/jeeves` to its first question with
