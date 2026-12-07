@@ -68,8 +68,9 @@ code that runs, and the release check would warn at every session start.
   on, unlock, change the passphrase, lock). Every skill but `update` is one only the user starts
   (`disable-model-invocation`), and the Skill tool refuses to start such a skill from another: `encryption`'s
   and `restore`'s steps are in a `steps.md` beside them, which they read through `${CLAUDE_SKILL_DIR}` and
-  setup through `${CLAUDE_PLUGIN_ROOT}` (filled in in skill text, and Read opens files under the plugin
-  without a prompt: checked headless with a scratch plugin, 2026-11-20); `/jeeves` tells the user to type `/jeeves:review`. A file read with
+  setup through `${CLAUDE_PLUGIN_ROOT}` (filled in in skill text; Read opened files under a `--plugin-dir` plugin without a
+  prompt, 2026-11-20, but under an installed plugin's cache folder it asks, or is denied in `claude -p`:
+  seen in the upgrade smoke test, 2026-12-07); `/jeeves` tells the user to type `/jeeves:review`. A file read with
   the Read tool gets no substitution, so `${user_config.data_repo}` stays in the skill itself.
   They get the data repo from `${user_config.data_repo}` (substituted into skill text; the Bash tool sees no
   plugin variables), passed once as `jeeves-status --data-repo "..."`, which records it in
@@ -103,6 +104,8 @@ code that runs, and the release check would warn at every session start.
   checks the builds). On Windows, Git Bash hands the program Windows-form paths; it converts them back with
   `cygpath` (about 150 ms a call there) only where a path is printed or recorded.
 - `.claude/skills/release/` — the release procedure (a skill for working on the repo, not shipped as one).
+- `.claude/skills/upgrade-smoke/` — the upgrade smoke test (`/upgrade-smoke`, only on the user's word): real
+  Claude Code sessions on a scratch install through an upgrade, with a guard on the real `~/.claude`.
 - This file is `.claude/CLAUDE.md`, for working on the repo; Claude Code loads it here as project context.
   At the root it would be shipped with the plugin to no effect, and `claude plugin validate --strict` fails.
 
