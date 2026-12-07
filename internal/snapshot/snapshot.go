@@ -806,7 +806,7 @@ func (s *run) record() int {
 		s.say("still being written, so left for the next snapshot: %s", strings.Join(busy, " "))
 	}
 	if len(unreadable) > 0 {
-		s.say("not taken, as it could not be read (check its permissions): %s", strings.Join(unreadable, " "))
+		s.say("not taken, as it could not be read (check its permissions, or a link to a file that is not there): %s", strings.Join(unreadable, " "))
 	}
 	if len(refused) > 0 {
 		s.say("not taken, so every device can hold it: %s; rename it in ~/.claude", strings.Join(refused, "; "))

@@ -270,7 +270,7 @@ func (r *Repo) NoHooksDir() string {
 // goes to the repo's stderr, as the scripts let git's own messages through. Returns stdout.
 func (r *Repo) Git(args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{"-C", r.Dir, "-c", "core.autocrlf=false",
-		"-c", "core.safecrlf=false", "-c", "core.excludesFile=", "-c", "core.hooksPath=" + r.NoHooksDir(), "-c", "core.fsmonitor=false"}, args...)...)
+		"-c", "core.safecrlf=false", "-c", "core.excludesFile=", "-c", "core.hooksPath=" + r.NoHooksDir(), "-c", "core.fsmonitor=false", "-c", "status.showUntrackedFiles=normal", "-c", "commit.gpgsign=false"}, args...)...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, r.Stderr
 	err := cmd.Run()
