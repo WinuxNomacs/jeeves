@@ -114,6 +114,22 @@ headless() {
   report "$name" < "$D/out/$name.json"
 }
 
+# env_of <pid>: the process's environment, one variable a line (Linux /proc; elsewhere ps eww).
+env_of() { tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null || ps eww -o command= -p "$1" 2>/dev/null; }
+# ours <pid> <name>: the PID recorded for session <name> is still that process, not a reused PID: a session
+# (its environment names a scratch config here) or the session's stdin holder (sleep 86400, writing to its
+# FIFO where /proc shows it).
+ours() {
+  local p=$1 name=$2 fd
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null || return 1
+  if [ "$(ps -o args= -p "$p" 2>/dev/null)" = "sleep 86400" ]; then
+    fd=$(readlink "/proc/$p/fd/1" 2>/dev/null) || return 0
+    [ "$fd" = "$D/out/$name.in" ]
+    return
+  fi
+  env_of "$p" | grep -qF "CLAUDE_CONFIG_DIR=$D/home-"
+}
+
 # pin <ref> <sha>: points the scratch marketplace's entry at a published commit, as release step 9 does.
 pin() {
   python3 -c '
@@ -132,11 +148,15 @@ open(p, "w").write(json.dumps(m, indent=2) + "\n")' "$D/market/.claude-plugin/ma
 # scratch CLAUDE.md files) in the real CLAUDE.md, the real Jeeves state or the real data repo; paths: the
 # scratch folder named in the real Jeeves state (a request on the real worker's queue, a record); the real
 # record itself.
+# The real config is CLAUDE_CONFIG_DIR when the caller sets it (never one inside the scratch folder).
 guard_state() {
-  local real=$HOME/.claude/jeeves repo
+  local cfg=${CLAUDE_CONFIG_DIR:-$HOME/.claude} real repo
+  case "$cfg" in "$D"/*) cfg=$HOME/.claude ;; esac
+  real=$cfg/jeeves
+  echo "config: $cfg"
   echo "record: $(cksum < "$real/data-repo" 2>/dev/null)"
   grep -rlF -e "$CANARY" -e "$D" "$real" 2>/dev/null | sed 's/^/real Jeeves state names the scratch: /'
-  grep -lF "$CANARY" "$HOME/.claude/CLAUDE.md" 2>/dev/null | sed 's/^/real CLAUDE.md holds the canary: /'
+  grep -lF "$CANARY" "$cfg/CLAUDE.md" 2>/dev/null | sed 's/^/real CLAUDE.md holds the canary: /'
   repo=$(head -1 "$real/data-repo" 2>/dev/null)
   if [ -n "$repo" ] && [ -d "$repo/.git" ]; then
     grep -rlF "$CANARY" --exclude-dir=.git "$repo" 2>/dev/null | sed 's/^/real data repo file holds the canary: /'
@@ -255,10 +275,10 @@ case "$cmd" in
   close)
     # close <name>: ends an open session (its stdin closes) and waits for it.
     name=$1
-    p=$(cat "$D/out/$name.holder" 2>/dev/null) && kill "$p" 2>/dev/null
+    p=$(cat "$D/out/$name.holder" 2>/dev/null) && ours "$p" "$name" && kill "$p" 2>/dev/null
     p=$(cat "$D/out/$name.pid" 2>/dev/null)
-    s=0; while [ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ $s -lt 30 ]; do sleep 1; s=$((s + 1)); done
-    if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then kill -TERM "$p"; sleep 5; kill -KILL "$p" 2>/dev/null; fi
+    s=0; while ours "$p" "$name" && [ $s -lt 30 ]; do sleep 1; s=$((s + 1)); done
+    if ours "$p" "$name"; then kill -TERM "$p"; sleep 5; ours "$p" "$name" && kill -KILL "$p" 2>/dev/null; fi
     rm -f "$D/out/$name.in" "$D/out/$name.holder" "$D/out/$name.pid"
     say "session $name closed" ;;
 
@@ -358,14 +378,15 @@ sys.exit(3 if n - o else 0)' "$D" "${1:?usage: compare <old run> <new run>}" "${
     # this scratch config, then removes the folder. Never by name or pattern.
     for f in "$D"/out/*.holder "$D"/out/*.pid; do
       [ -f "$f" ] || continue
-      p=$(cat "$f"); kill -0 "$p" 2>/dev/null && { kill -TERM "$p"; say "stopped $p (${f##*/})"; }
+      p=$(cat "$f"); name=${f##*/}; name=${name%.*}
+      if ours "$p" "$name"; then kill -TERM "$p"; say "stopped $p (${f##*/})"
+      elif kill -0 "$p" 2>/dev/null; then say "left $p alone (${f##*/}): no longer the scratch session's process"; fi
     done
     for dev in a b; do
       for lock in "$D/home-$dev/.claude/jeeves/queue/worker.lock" "$D/home-$dev/.claude/jeeves/auto/run.lock"; do
         p=$(head -1 "$lock" 2>/dev/null | tr -cd 0-9); [ -n "$p" ] || continue
         kill -0 "$p" 2>/dev/null || continue
-        if { tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null || ps eww -o command= -p "$p" 2>/dev/null; } \
-          | grep -qF "CLAUDE_CONFIG_DIR=$D/home-$dev/.claude"; then
+        if env_of "$p" | grep -qF "CLAUDE_CONFIG_DIR=$D/home-$dev/.claude"; then
           say "stopping $p: $(ps -o args= -p "$p" | cut -c1-120)"
           kill -TERM "$p"; s=0; while kill -0 "$p" 2>/dev/null && [ $s -lt 15 ]; do sleep 1; s=$((s + 1)); done
           kill -0 "$p" 2>/dev/null && kill -KILL "$p"
