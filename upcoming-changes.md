@@ -2,11 +2,22 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Bug: the option's default overrides the record (below) · then release 2.0.3
+- **Up next:** 1. Release 2.0.3 · 2. Plan: commands out of `bin/` (below, "Commands out of bin/")
 - **The user's, any time:** submit the current release (2.0.2) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
+
+## Commands out of bin/ (found 2026-12-06; the user's decision: release 2.0.3 first, then plan this)
+
+Claude Code 2.1.337's `claude plugin validate --strict` warns: "claude.ai refuses a plugin with files in its
+bin/ folder, though Claude Code loads it. To publish there, move the files to another folder and run them by
+path." Installs still work; the release check allows only this warning until this is done (release skill
+step 4). `bin/` is what puts `jeeves-*` on the Bash tool's PATH, so the skills run them bare and the allow
+rules (`Bash(jeeves-auto hold)` and the like, in the skills' `allowed-tools`) match. To plan with the user:
+where the commands go, how skills name them (`${CLAUDE_PLUGIN_ROOT}/...` is filled in skill text), what
+becomes of the allow rules and of users' own permission rules, hooks (already by path), the tests and docs
+that name `bin/`, and whether the directory submission is the only reason (it is the user's, any time).
 
 ## Bug: the option's default overrides the record (found 2026-12-06)
 
