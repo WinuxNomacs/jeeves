@@ -2,7 +2,8 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Plan: commands out of `bin/` (below, "Commands out of bin/")
+- **Up next:** 1. Commands out of `bin/` into `scripts/` (below, "Commands out of bin/"; planned), then
+  release 2.1.0 after the user's live check on Windows
 - **The user's, any time:** submit the current release (2.0.3) in the Anthropic portal (blocked by the `bin/` warning until "Commands out of bin/") (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -18,6 +19,59 @@ rules (`Bash(jeeves-auto hold)` and the like, in the skills' `allowed-tools`) ma
 where the commands go, how skills name them (`${CLAUDE_PLUGIN_ROOT}/...` is filled in skill text), what
 becomes of the allow rules and of users' own permission rules, hooks (already by path), the tests and docs
 that name `bin/`, and whether the directory submission is the only reason (it is the user's, any time).
+
+**Decided (the user, 2026-12-07):** move them. The reason is security as well as claude.ai: on the PATH,
+every session's Bash tool, and any instruction planted in what a session reads, can run `jeeves-push`,
+`jeeves-cleanup` and the rest by bare name. By path, a session must name the long versioned folder, and only
+a Jeeves skill's own rules let that through without a prompt. (Claude Code puts plugin `bin/` folders after
+the user's own PATH entries, so a plugin cannot shadow a system command; a program earlier on the PATH could
+still stand in for a `jeeves-*` name.)
+- **Folder: `scripts/`**, the documented convention (researched 2026-12-07; the user chose it over
+  `resources/`, which no source uses): claude.ai's page (https://claude.com/docs/plugins/org-sync, "Keep
+  executables out of the top-level bin directory") says "Keep executables in another directory, such as
+  `scripts/`, and reference them as `${CLAUDE_PLUGIN_ROOT}/scripts/<name>`"; the plugin docs
+  (https://code.claude.com/docs/en/plugins/components#hooks) use `scripts/format.sh` and call the name "a
+  convention, not something Claude Code looks for"; in `anthropics/claude-plugins-official` (57 plugins,
+  GitHub API) 3 have `scripts/`, 3 `assets/` (non-code, such as icons), none `bin/` or `resources/`.
+- **Scope:** the 22 launchers and `lib/launch.sh` move to `scripts/` (`lib/` goes away); `dist/` stays.
+- **Windows:** the user runs a live check in Claude Code on Windows before the release (filled-in allow
+  rules with a Windows-form path are untested; CI runs the scripts, not Claude Code).
+
+**Checked (2026-12-07, headless, scratch plugin):** a skill whose `allowed-tools` holds
+`Bash(${CLAUDE_PLUGIN_ROOT}/<folder>/<cmd> *)` and whose text runs `"${CLAUDE_PLUGIN_ROOT}/<folder>/<cmd>" x`
+gets both filled with the real path; the command ran with no prompt on 2.1.304 and 2.1.337 (loaded by
+`--plugin-dir`, as the inline dev setup is); the same skill without the rule was denied. The docs say the
+same (https://code.claude.com/docs/en/skills: `${CLAUDE_PLUGIN_ROOT}` is filled in skill content and in
+`allowed-tools` Bash rules). 2.1.337's `--strict` gives no warning for a folder outside the ones it loads.
+
+**Design:**
+- `bin/jeeves-*` (22, `jeeves-verify` included) move to `scripts/`, `lib/launch.sh` to
+  `scripts/launch.sh` (each launcher sources `$jeeves_bin/launch.sh`; the root is still the folder above).
+  `bin/` goes away: any file there brings the warning back. Names keep the `jeeves-` prefix: the commands'
+  messages, the tests and users' memory of them use it.
+- Skills: each command run becomes `"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-<cmd>" ...` and each allow rule
+  `Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-<cmd> ...)`. Prose keeps bare names; each skill says once that
+  a bare name in its text or in a command's message (`run jeeves-merge --continue`) means that path. The
+  commands' messages stay bare (people read them too).
+- Files read with Read get no substitution (`encryption/steps.md`, `restore/steps.md`): their SKILL.md
+  states the filled-in folder before sending the session there; its allow rules (filled in) cover them.
+- Go: the `e.Root()+"/bin/..."` paths (snapshot runs verify, cleanup runs snapshot, auto starts its run, the
+  crypt filter, encrypt's terminal hint) move to `scripts/`. The crypt filter path in the data repo's git
+  config is rewritten by `CryptSetup` whenever it differs (it already changes each version): no migration;
+  the rehearsal checks it.
+- `hooks.json`: the four hooks' paths.
+- Release scripts: `rehearse.sh` runs the old release from `bin/` and the new from `scripts/`;
+  `manifest.sh`, `build-go.sh`, the workflow; step 4 drops the `bin/` exception and runs `--strict` plain.
+- Tests: put `scripts/` on the PATH where they put `bin/` (they test the commands, not the PATH); skill-text
+  greps updated. New tests: nothing under `bin/`; no skill runs a bare `jeeves-` command or holds a bare
+  allow rule; every hook path names a file that exists.
+- Docs: README (layout; "What Jeeves runs, sends and changes": commands no longer on the PATH; "Verifying
+  the plugin" paths; users' own allow rules for bare `jeeves-*` names are now unused and can go),
+  `.claude/CLAUDE.md` Layout, CHANGELOG.
+- Version: 2.1.0 (no data or saved state change; how the commands are reached changes).
+- Failure list (unattended hooks): a hook path that names no file makes Claude Code report a hook error on
+  every session (the new test guards it); a session started before an update keeps its old skill text and
+  its version's folder (Claude Code keeps the old cache while in use): checked in the scratch upgrade.
 
 ## Bug: the option's default overrides the record (found 2026-12-06)
 
