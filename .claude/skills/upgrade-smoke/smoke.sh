@@ -29,7 +29,7 @@ X() {
   env -i HOME="$D/home-$dev" PATH="$D/home-$dev/bin:/usr/local/bin:/usr/bin:/bin" USER="${USER:-smoke}" \
     LANG="${LANG:-C.UTF-8}" TERM=dumb TMPDIR="$D/tmp" \
     CLAUDE_CONFIG_DIR="$D/home-$dev/.claude" JEEVES_HOST="smoke-$dev" \
-    JEEVES_KEYSTORE=file JEEVES_KEY_DIR="$D/home-$dev/keys" "$@"
+    JEEVES_KEYSTORE=file JEEVES_KEY_DIR="$D/home-$dev/keys" JEEVES_ASKPASS="$D/askpass" "$@"
 }
 
 # plugin_dir <device>: the installed version's folder, as Claude Code records it (an older one may stay in
@@ -67,7 +67,7 @@ deadline() {
 }
 
 # report <name>: reads one result object (JSON) on stdin; prints the outcome, usage and every permission
-# denial; exits 3 when a Bash command naming a Jeeves command was denied, 4 with no result.
+# denial (compare judges them against the old version's); exits 4 with no result.
 report() {
   python3 -c '
 import json, sys
@@ -82,32 +82,30 @@ print("smoke: %s: %s, error=%s, turns=%s, %ss, tokens in=%s cache_read=%s cache_
     u.get("input_tokens", 0), u.get("cache_read_input_tokens", 0), u.get("cache_creation_input_tokens", 0),
     u.get("output_tokens", 0)))
 print("  result: " + (d.get("result") or "").strip().replace("\n", "\n          ")[:1500])
-bad = 0
 for x in d.get("permission_denials") or []:
     ti = x.get("tool_input") or {}
     what = ti.get("command") or ti.get("file_path") or json.dumps(ti)[:200]
-    print("  DENIED %s: %s" % (x.get("tool_name"), what))
-    if x.get("tool_name") == "Bash" and "jeeves-" in str(what):
-        bad = 1
-sys.exit(3 if bad else 0)' "$1"
+    print("  DENIED %s: %s" % (x.get("tool_name"), what))' "$1"
 }
 
 # session <device> <name> <ext> <claude arguments...>: starts claude in the scratch project, in the
-# background, stdout in out/<name>.<ext>, stderr in out/<name>.err; prints its PID (stdin: the caller's).
+# background, stdout in out/<name>.<ext>, stderr in out/<name>.err; its PID in SPID (stdin: the caller's).
+# Not called in $(...): the session must be this shell's child, for wait.
 session() {
   local dev=$1 name=$2 ext=$3; shift 3
   (cd "$D/proj" && exec env -i HOME="$D/home-$dev" PATH="$D/home-$dev/bin:/usr/local/bin:/usr/bin:/bin" \
     USER="${USER:-smoke}" LANG="${LANG:-C.UTF-8}" TERM=dumb TMPDIR="$D/tmp" \
     CLAUDE_CONFIG_DIR="$D/home-$dev/.claude" JEEVES_HOST="smoke-$dev" JEEVES_KEYSTORE=file \
-    JEEVES_KEY_DIR="$D/home-$dev/keys" "$CLAUDE_BIN" "$@" >"$D/out/$name.$ext" 2>"$D/out/$name.err") &
-  echo $!
+    JEEVES_KEY_DIR="$D/home-$dev/keys" JEEVES_ASKPASS="$D/askpass" "$CLAUDE_BIN" "$@" >"$D/out/$name.$ext" 2>"$D/out/$name.err") &
+  SPID=$!
 }
 
 # headless <device> <name> <claude arguments...>: one `claude -p ... --output-format json` to its end,
 # under the deadline, then its report.
 headless() {
   local dev=$1 name=$2 pid w rc; shift 2
-  pid=$(session "$dev" "$name" json "$@" --output-format json </dev/null)
+  session "$dev" "$name" json "$@" --output-format json </dev/null
+  pid=$SPID
   w=$(deadline "${SMOKE_DEADLINE:-900}" "$pid")
   wait "$pid"; rc=$?
   kill "$w" 2>/dev/null
@@ -231,8 +229,9 @@ case "$cmd" in
     # A writer that never writes keeps the session's stdin open between messages.
     (exec sleep 86400 > "$D/out/$name.in") >/dev/null 2>&1 &
     echo $! > "$D/out/$name.holder"
-    pid=$(session "$dev" "$name" jsonl -p --input-format stream-json --output-format stream-json --verbose \
-      --permission-mode default --max-turns 30 <"$D/out/$name.in")
+    session "$dev" "$name" jsonl -p --input-format stream-json --output-format stream-json --verbose \
+      --permission-mode default --max-turns 30 <"$D/out/$name.in"
+    pid=$SPID
     echo "$pid" > "$D/out/$name.pid"
     say "session $name open (pid $pid)" ;;
 
@@ -270,6 +269,49 @@ case "$cmd" in
     p=$(plugin_dir "$dev"); say "device $dev runs ${p##*/}" ;;
 
   J) dev=$1; shift; J "$dev" "$@" ;;
+
+  state)
+    # state: what the old release leaves behind on a device in use: an encrypted data repo (unlocked on
+    # both), an incoming skill from b held on a, background updates on for a (due after a short session).
+    printf '#!/bin/sh\necho %s\n' "scratch-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')" > "$D/askpass"
+    chmod 700 "$D/askpass"
+    J a jeeves-encrypt on --key-file || die "encrypt on failed"
+    J a jeeves-cleanup --all >/dev/null || die "cleanup --all after encrypting failed"
+    J b jeeves-snapshot >/dev/null; J b jeeves-encrypt unlock --key-file || die "unlock on b failed"
+    mkdir -p "$D/home-b/.claude/skills/smoke-skill"
+    printf -- '---\nname: smoke-skill\ndescription: a skill device b wrote\n---\nSay hello.\n' \
+      > "$D/home-b/.claude/skills/smoke-skill/SKILL.md"
+    J b jeeves-snapshot && J b jeeves-push || die "b's skill did not reach the remote"
+    J a jeeves-snapshot
+    J a jeeves-apply --show 2>&1 | grep -q 'smoke-skill' && say "a holds b's skill" || die "a does not hold b's skill"
+    J a jeeves-auto on || die "auto on failed"
+    printf 'interval_minutes = 1\nmin_new_chars = 200\n' >> "$D/home-a/.claude/jeeves/auto.conf"
+    J a jeeves-auto status ;;
+
+  compare)
+    # compare <old run> <new run>: the new run's permission denials that the old one did not have, with the
+    # version's folder, bin/ or scripts/, and the scratch folder written alike. Exit 3 when there are any.
+    python3 -c '
+import json, re, sys
+D, old, new = sys.argv[1:]
+def kinds(name):
+    d = json.load(open("%s/out/%s.json" % (D, name)))
+    out = set()
+    for x in d.get("permission_denials") or []:
+        ti = x.get("tool_input") or {}
+        w = str(ti.get("command") or ti.get("file_path") or json.dumps(ti))
+        w = re.sub(re.escape(D) + r"/home-[ab]/\.claude/plugins/cache/jeeves/jeeves/[0-9.]+/(bin|scripts)/", "<cmd>/", w)
+        w = re.sub(r"\"?\$\{CLAUDE_PLUGIN_ROOT\}/(bin|scripts)/", "<cmd>/", w).replace(D, "<D>")
+        w = re.sub(r"(^|[;&|] *)jeeves-", r"\1<cmd>/jeeves-", w)
+        out.add((x.get("tool_name"), w))
+    return out
+o, n = kinds(old), kinds(new)
+for t, w in sorted(n - o):
+    print("smoke: NEW DENIAL %s: %s" % (t, w))
+for t, w in sorted(o - n):
+    print("smoke: gone: %s: %s" % (t, w))
+print("smoke: compare %s -> %s: %d new, %d gone, %d alike" % (old, new, len(n - o), len(o - n), len(n & o)))
+sys.exit(3 if n - o else 0)' "$D" "${1:?usage: compare <old run> <new run>}" "${2:?usage: compare <old run> <new run>}" ;;
 
   check)
     # check <device> [--no-bin]: the installed copy is the signed release, git's filter runs it, and
