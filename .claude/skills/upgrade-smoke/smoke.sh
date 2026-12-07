@@ -88,15 +88,16 @@ for x in d.get("permission_denials") or []:
     print("  DENIED %s: %s" % (x.get("tool_name"), what))' "$1"
 }
 
-# session <device> <name> <ext> <claude arguments...>: starts claude in the scratch project, in the
-# background, stdout in out/<name>.<ext>, stderr in out/<name>.err; its PID in SPID (stdin: the caller's).
+# session <device> <name> <ext> <stdin> <claude arguments...>: starts claude in the scratch project, in the
+# background, stdin from <stdin>, stdout in out/<name>.<ext>, stderr in out/<name>.err; its PID in SPID.
+# The stdin redirect sits on the background list itself: bash gives a background list /dev/null otherwise.
 # Not called in $(...): the session must be this shell's child, for wait.
 session() {
-  local dev=$1 name=$2 ext=$3; shift 3
+  local dev=$1 name=$2 ext=$3 in=$4; shift 4
   (cd "$D/proj" && exec env -i HOME="$D/home-$dev" PATH="$D/home-$dev/bin:/usr/local/bin:/usr/bin:/bin" \
     USER="${USER:-smoke}" LANG="${LANG:-C.UTF-8}" TERM=dumb TMPDIR="$D/tmp" \
     CLAUDE_CONFIG_DIR="$D/home-$dev/.claude" JEEVES_HOST="smoke-$dev" JEEVES_KEYSTORE=file \
-    JEEVES_KEY_DIR="$D/home-$dev/keys" JEEVES_ASKPASS="$D/askpass" "$CLAUDE_BIN" "$@" >"$D/out/$name.$ext" 2>"$D/out/$name.err") &
+    JEEVES_KEY_DIR="$D/home-$dev/keys" JEEVES_ASKPASS="$D/askpass" "$CLAUDE_BIN" "$@" <"$in" >"$D/out/$name.$ext" 2>"$D/out/$name.err") &
   SPID=$!
 }
 
@@ -104,7 +105,7 @@ session() {
 # under the deadline, then its report.
 headless() {
   local dev=$1 name=$2 pid w rc; shift 2
-  session "$dev" "$name" json "$@" --output-format json </dev/null
+  session "$dev" "$name" json /dev/null "$@" --output-format json
   pid=$SPID
   w=$(deadline "${SMOKE_DEADLINE:-900}" "$pid")
   wait "$pid"; rc=$?
@@ -229,8 +230,8 @@ case "$cmd" in
     # A writer that never writes keeps the session's stdin open between messages.
     (exec sleep 86400 > "$D/out/$name.in") >/dev/null 2>&1 &
     echo $! > "$D/out/$name.holder"
-    session "$dev" "$name" jsonl -p --input-format stream-json --output-format stream-json --verbose \
-      --permission-mode default --max-turns 30 <"$D/out/$name.in"
+    session "$dev" "$name" jsonl "$D/out/$name.in" -p --input-format stream-json --output-format stream-json \
+      --verbose --permission-mode default --max-turns 30
     pid=$SPID
     echo "$pid" > "$D/out/$name.pid"
     say "session $name open (pid $pid)" ;;
@@ -239,6 +240,8 @@ case "$cmd" in
     # say <name> <text>: one user turn to an open session; waits for its result line.
     name=$1 text=$2
     [ -p "$D/out/$name.in" ] || die "no open session $name"
+    # A write to the FIFO with no reader would wait for ever.
+    kill -0 "$(cat "$D/out/$name.pid")" 2>/dev/null || die "session $name ended: $(tail -3 "$D/out/$name.err")"
     n=$(grep -c '"type":"result"' "$D/out/$name.jsonl" 2>/dev/null)
     python3 -c 'import json,sys; print(json.dumps({"type":"user","message":{"role":"user","content":sys.argv[1]}}))' \
       "$text" > "$D/out/$name.in"
@@ -317,6 +320,8 @@ sys.exit(3 if n - o else 0)' "$D" "${1:?usage: compare <old run> <new run>}" "${
     # check <device> [--no-bin]: the installed copy is the signed release, git's filter runs it, and
     # (--no-bin) it has no bin/ and passes --strict.
     dev=${1:?usage: check <a|b> [--no-bin]}; p=$(plugin_dir "$dev"); c=$(cmd_dir "$p"); bad=0
+    # The first command of a new version points git's filter at its own jeeves-crypt.
+    J "$dev" jeeves-snapshot >/dev/null 2>&1
     X "$dev" bash "$c/jeeves-verify" --trust >/dev/null 2>&1
     if X "$dev" bash "$c/jeeves-verify" 2>&1 | tail -1 | grep -q verified; then say "verify: passes"
     else say "FAIL verify"; bad=1; fi
