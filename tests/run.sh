@@ -1090,6 +1090,11 @@ t_verify_without_openssh_8_1_says_so_and_jeeves_carries_on() {
   out=$(PATH=$W/fakebin:$PATH "$W/plugin/scripts/jeeves-snapshot" --hook)
   check "the session-start hook prints the notice" grep -q "cannot be checked" <<< "$out"
   check "and still takes its snapshot" [ "$(commits)" != "$n" ]
+  # The files are checked all the same: a changed one is a difference, signature or not.
+  echo "# changed" >> "$W/plugin/scripts/launch.sh"
+  out=$(PATH=$W/fakebin:$PATH verify); rc=$?
+  check "a changed file is named without -Y too" grep -q "changed: scripts/launch.sh" <<< "$out"
+  check "and is a difference (exit 1)" [ $rc = 1 ]
 }
 
 t_development_checkouts_take_a_home_path_and_a_worktree() {

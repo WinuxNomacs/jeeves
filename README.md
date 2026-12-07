@@ -598,8 +598,9 @@ SHA256:tXt+0kjefgqd/mSjv7xDjFj6/u9LxpK+vv9gZhxgZy8 jeeves-release (ED25519)
 
 At every session start, `jeeves-verify` checks the plugin's files against the signed `MANIFEST`. If any file
 changed, is missing or was added (a link counts), it says so and Jeeves's hooks do nothing more;
-`/jeeves:update` and `/jeeves:review` stop too, until the plugin is reinstalled. The check needs OpenSSH 8.1
-or later (`ssh-keygen -Y`); without it, it says so and Jeeves carries on unchecked. This catches changes on disk; it cannot stop
+`/jeeves:update` and `/jeeves:review` stop too, until the plugin is reinstalled. The signature check needs
+OpenSSH 8.1 or later (`ssh-keygen -Y`); without it, the files are still checked against the `MANIFEST`, and
+when they match it says the signature could not be checked and Jeeves carries on. This catches changes on disk; it cannot stop
 someone who can already write the plugin folder, who could change the check as well. Setup also offers deny
 rules that stop Claude's Edit and Write tools from changing the installed plugin or the recorded key.
 
