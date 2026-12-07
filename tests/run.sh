@@ -2876,7 +2876,7 @@ t_an_unreadable_file_is_reported_and_the_rest_recorded() {
   echo "rules v2" > "$W/claude/CLAUDE.md"
   out=$(snap)
   chmod 644 "$W/claude/agents/locked.md"
-  check "says which file could not be read" grep -q "could not be read (check its permissions): agents/locked.md" <<< "$out"
+  check "says which file could not be read" grep -q "could not be read (check its permissions, or a link to a file that is not there): agents/locked.md" <<< "$out"
   check "the other change is recorded" grep -qx "rules v2" "$R/home/CLAUDE.md"
   check "and committed" [ -z "$(git -C "$R" status --porcelain)" ]
 }
