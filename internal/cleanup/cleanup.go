@@ -152,7 +152,7 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 	}
 
 	if mode == "run" {
-		snap := lib.Command(lib.NativePath(e.Root()) + "/bin/jeeves-snapshot")
+		snap := lib.Command(lib.NativePath(e.Root()) + "/scripts/jeeves-snapshot")
 		snap.Stdout, snap.Stderr = stdout, stderr
 		snap.Run()
 	}

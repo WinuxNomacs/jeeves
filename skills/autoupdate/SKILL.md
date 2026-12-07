@@ -8,12 +8,18 @@ description: >-
 argument-hint: "[on | off]"
 disable-model-invocation: true
 allowed-tools:
-  - Bash(jeeves-auto status)
-  - Bash(jeeves-auto on)
-  - Bash(jeeves-auto off)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto status)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto on)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto off)
 ---
 
 # Jeeves: background updates
+
+**Jeeves's commands** (`jeeves-status`, `jeeves-git` and the rest) are in `${CLAUDE_PLUGIN_ROOT}/scripts/`,
+not on the PATH. Run each as `"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-<name>" <arguments>`, alone in its Bash
+call: no `cd`, `;`, `&&`, `|`, variable or `echo` around it, so this skill's allow rules match it (anything
+else asks the user). A bare `jeeves-<name>` in this text, in a file it sends you to, or in a command's
+message means that path.
 
 Request: $ARGUMENTS
 

@@ -1,6 +1,6 @@
 // Command jeeves is the Go build of Jeeves's scripts, one program with a subcommand per script
-// (`jeeves status` is bin/jeeves-status). The bin/ launchers run it from dist/, the build for this OS and
-// processor (lib/launch.sh).
+// (`jeeves status` is scripts/jeeves-status). The scripts/ launchers run it from dist/, the build for this OS and
+// processor (scripts/launch.sh).
 package main
 
 import (
@@ -81,7 +81,7 @@ func main() {
 }
 
 // pluginRoot is the plugin folder in the scripts' form (worked out once, on first use): JEEVES_ROOT from the launcher (bash's own
-// `cd .. && pwd`, so a git setting naming bin/ reads the same whichever version wrote it), else the
+// `cd .. && pwd`, so a git setting naming scripts/ reads the same whichever version wrote it), else the
 // folder above this program's own.
 var pluginRoot = sync.OnceValue(func() string {
 	if r := os.Getenv("JEEVES_ROOT"); r != "" {

@@ -21,7 +21,7 @@ what the status shows and stop.
 
 Run `jeeves-status` (the skill that read this file has recorded the data repo already) and note its
 `datarepo` line (on a locked device it prints only that the device is locked); if it says Jeeves is not set up on this machine yet (or that its data repo is no longer recorded), stop and point the user to
-`/jeeves:setup`. Commands find the data repo on their own: run the `jeeves-` scripts bare, and git in the data repo as `jeeves-git <arguments>`, never
+`/jeeves:setup`. Commands find the data repo on their own: run each `jeeves-` command by its path, alone (as the skill that sent you here says), and git in the data repo as `jeeves-git <arguments>`, never
 with a `cd` into it. Run `jeeves-encrypt status`, then go by the state and the request:
 
 - `encryption off`: **Turn on**. With a request (`passphrase`, `lock`): say that the data repo is not

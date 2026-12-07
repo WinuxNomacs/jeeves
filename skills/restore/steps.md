@@ -5,7 +5,7 @@ The host to restore from is the one that skill gives.
 
 1. Run `jeeves-status` (the skill that read this file has recorded the data repo already) and note its
    `datarepo` line; if it says Jeeves is not set up on this machine yet (or that its data repo is no longer recorded), stop and point the user to `/jeeves:setup`. Commands
-   find the data repo on their own: run the `jeeves-` scripts bare, and git in the data
+   find the data repo on their own: run each `jeeves-` command by its path, alone (as the skill that sent you here says), and git in the data
    repo as `jeeves-git <arguments>`, never with a `cd` into it.
 2. `jeeves-restore` prints this host's name and the hosts with a backup. Without a host given (the
    argument of `/jeeves:restore`, or the host chosen in `/jeeves:setup`), ask which one. Only projects that

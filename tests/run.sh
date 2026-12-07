@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the plugin's scripts (bin/jeeves-*) and hook files. Each test builds a scratch ~/.claude, a
+# Tests for the plugin's scripts (scripts/jeeves-*) and hook files. Each test builds a scratch ~/.claude, a
 # scratch data repo and a local bare "remote" in a temp folder, so nothing real is touched.
 #
 #   tests/run.sh            run all tests
@@ -50,8 +50,8 @@ setup() {
   export CLAUDE_HOME=$W/claude JEEVES_DATA=$W/repo
   R=$W/repo
 }
-snap() { "$SRC/bin/jeeves-snapshot" "$@"; }
-apply() { "$SRC/bin/jeeves-apply" "$@"; }
+snap() { "$SRC/scripts/jeeves-snapshot" "$@"; }
+apply() { "$SRC/scripts/jeeves-apply" "$@"; }
 # apply as a user who accepts every held skill, agent and command, in the version --show lists.
 apply_all() {
   local a=() h
@@ -59,7 +59,7 @@ apply_all() {
   apply "$@" ${a[@]+"${a[@]}"}
 }
 # Run the edit hook with the JSON Claude Code sends after a Write or Edit of the given path.
-edit_hook() { printf '{"session_id":"x","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"%s","old_string":"a","new_string":"b"}}' "$1" | "$SRC/bin/jeeves-hook-edit"; }
+edit_hook() { printf '{"session_id":"x","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"%s","old_string":"a","new_string":"b"}}' "$1" | "$SRC/scripts/jeeves-hook-edit"; }
 commits() { git -C "$R" rev-list --count HEAD; }
 
 # Failed checks are collected, so one test reports every expectation it missed.
@@ -257,7 +257,7 @@ t_an_emptied_claude_folder_deletes_nothing() {
   check "no commit" [ "$(commits)" = "$n" ]
   check "the shared files stay in the repo" [ -f "$R/home/CLAUDE.md" ] && [ -f "$R/home/agents/a.md" ]
   check "this device's backup stays" [ -f "$R/hosts/testhost/settings.json" ]
-  check "a new device with an empty folder still syncs" bash -c 'rm -f "$1/.sync-state/hashes"; "$2/bin/jeeves-snapshot" >/dev/null; "$2/bin/jeeves-apply" | grep -q "^jeeves apply: installed.*CLAUDE.md"' _ "$R" "$SRC"
+  check "a new device with an empty folder still syncs" bash -c 'rm -f "$1/.sync-state/hashes"; "$2/scripts/jeeves-snapshot" >/dev/null; "$2/scripts/jeeves-apply" | grep -q "^jeeves apply: installed.*CLAUDE.md"' _ "$R" "$SRC"
 }
 
 t_a_deletion_is_reported_as_one_on_both_devices() {
@@ -275,7 +275,7 @@ t_a_deletion_is_reported_as_one_on_both_devices() {
 t_claude_config_dir_is_the_folder_synced() {
   snap >/dev/null
   quiet_worker; mkdir -p "$W/moved" && cp -R "$W/claude/." "$W/moved/" && echo "rules moved" > "$W/moved/CLAUDE.md"
-  (unset CLAUDE_HOME; CLAUDE_CONFIG_DIR=$W/moved "$SRC/bin/jeeves-snapshot" >/dev/null)
+  (unset CLAUDE_HOME; CLAUDE_CONFIG_DIR=$W/moved "$SRC/scripts/jeeves-snapshot" >/dev/null)
   check "takes CLAUDE.md from CLAUDE_CONFIG_DIR" grep -qx "rules moved" "$R/home/CLAUDE.md"
 }
 
@@ -292,7 +292,7 @@ t_an_unusable_host_name_touches_no_backup() {
   check "a name starting with a dot is refused" grep -q "this device's name could not be found" <<< "$out"
   check "the review record stays" [ -f "$R/hosts/.memory-review" ]
   fake hostname "exit 127"
-  (unset JEEVES_HOST; PATH=$W/fakebin:$PATH "$SRC/bin/jeeves-snapshot" >/dev/null)
+  (unset JEEVES_HOST; PATH=$W/fakebin:$PATH "$SRC/scripts/jeeves-snapshot" >/dev/null)
   # Native Windows adds -win to the name.
   check "without hostname, uname -n names the device" bash -c 'ls "$1/hosts" | grep -qx "$2\(-win\)\{0,1\}"' _ "$R" "$(uname -n | cut -d. -f1)"
   check "and the other backups stay" [ -f "$R/hosts/other/settings.json" ]
@@ -364,40 +364,40 @@ t_a_project_with_a_home_folder_is_not_taken_for_the_data_repo() {
 t_data_repo_is_remembered_for_bare_commands() {
   snap >/dev/null
   unset JEEVES_DATA; rm -f "$W/claude/jeeves/data-repo"
-  out=$(cd "$SCRATCH" && "$SRC/bin/jeeves-status" --data-repo "$R")
+  out=$(cd "$SCRATCH" && "$SRC/scripts/jeeves-status" --data-repo "$R")
   check "--data-repo finds the data repo" grep -q "^datarepo	$R\$" <<< "$out"
   check "and records it for this device" [ "$(cat "$W/claude/jeeves/data-repo")" = "$R" ]
-  out=$(cd "$SCRATCH" && "$SRC/bin/jeeves-status")
+  out=$(cd "$SCRATCH" && "$SRC/scripts/jeeves-status")
   check "a later bare command finds it from the record" grep -q "^datarepo	$R\$" <<< "$out"
-  out=$(cd "$SCRATCH" && "$SRC/bin/jeeves-status" --data-repo '${user_config.data_repo}')
+  out=$(cd "$SCRATCH" && "$SRC/scripts/jeeves-status" --data-repo '${user_config.data_repo}')
   check "an unfilled option placeholder (a plugin loaded from a folder) uses the record" bash -c 'grep -q "^datarepo	$2\$" <<< "$1" && [ "$(cat "$3")" = "$2" ]' _ "$out" "$R" "$W/claude/jeeves/data-repo"
-  check "jeeves-git runs git in the data repo" [ "$(cd "$SCRATCH" && "$SRC/bin/jeeves-git" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ]
+  check "jeeves-git runs git in the data repo" [ "$(cd "$SCRATCH" && "$SRC/scripts/jeeves-git" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ]
   echo "rules v2" > "$W/claude/CLAUDE.md"
   out=$(cd "$SCRATCH" && snap)
   check "a bare snapshot commits to it" grep -q "committed CLAUDE.md" <<< "$out"
   git clone -q "$W/remote.git" "$W/other" 2>/dev/null
   (cd "$SCRATCH" && CLAUDE_PLUGIN_OPTION_DATA_REPO=$W/other snap --hook >/dev/null)
   check "the session-start hook records the plugin option's data repo" [ "$(cat "$W/claude/jeeves/data-repo")" = "$W/other" ]
-  out=$(cd "$SCRATCH" && HOME=$W "$SRC/bin/jeeves-status" --data-repo "")
+  out=$(cd "$SCRATCH" && HOME=$W "$SRC/scripts/jeeves-status" --data-repo "")
   check "an empty --data-repo uses the record" grep -q "^datarepo	$W/other\$" <<< "$out"
   rm -rf "${W:?}/other"
-  out=$(cd "$SCRATCH" && "$SRC/bin/jeeves-status")
+  out=$(cd "$SCRATCH" && "$SRC/scripts/jeeves-status")
   check "a recorded data repo that is gone points to /jeeves:setup" grep -q "/jeeves:setup" <<< "$out"
   echo "$R" > "$W/claude/jeeves/data-repo"
   git clone -q "$W/remote.git" "$W/elsewhere" 2>/dev/null
-  (cd "$SCRATCH" && JEEVES_DATA=$W/elsewhere "$SRC/bin/jeeves-status" >/dev/null 2>&1)
+  (cd "$SCRATCH" && JEEVES_DATA=$W/elsewhere "$SRC/scripts/jeeves-status" >/dev/null 2>&1)
   check "a JEEVES_DATA set for one command is not recorded" [ "$(cat "$W/claude/jeeves/data-repo")" = "$R" ]
-  (cd "$SCRATCH" && HOME=$W "$SRC/bin/jeeves-status" --data-repo "" >/dev/null 2>&1)
+  (cd "$SCRATCH" && HOME=$W "$SRC/scripts/jeeves-status" --data-repo "" >/dev/null 2>&1)
   check "an empty --data-repo keeps the record" [ "$(cat "$W/claude/jeeves/data-repo")" = "$R" ]
-  (cd "$SCRATCH" && HOME=$W "$SRC/bin/jeeves-status" --data-repo >/dev/null 2>&1)
+  (cd "$SCRATCH" && HOME=$W "$SRC/scripts/jeeves-status" --data-repo >/dev/null 2>&1)
   check "so does a --data-repo whose value a session dropped" [ "$(cat "$W/claude/jeeves/data-repo")" = "$R" ]
   quiet_worker; rm -rf "${W:?}/claude/jeeves"; echo x > "$W/claude/jeeves"
-  err=$(cd "$SCRATCH" && "$SRC/bin/jeeves-status" --data-repo "$R" 2>&1 >/dev/null)
+  err=$(cd "$SCRATCH" && "$SRC/scripts/jeeves-status" --data-repo "$R" 2>&1 >/dev/null)
   check "a record that cannot be written is reported" grep -q "could not record the data repo" <<< "$err"
   rm -f "$W/claude/jeeves"
   echo notes.md > "$W/global-ignore"; printf '[core]\n\texcludesFile = %s\n' "$W/global-ignore" > "$W/gitconfig"
   echo private > "$R/home/notes.md"
-  check "jeeves-git sees a file the user's global ignore list names, as jeeves-status does" grep -q "home/notes.md" <<< "$(cd "$SCRATCH" && GIT_CONFIG_GLOBAL=$W/gitconfig "$SRC/bin/jeeves-git" --data-repo "$R" status --porcelain)"
+  check "jeeves-git sees a file the user's global ignore list names, as jeeves-status does" grep -q "home/notes.md" <<< "$(cd "$SCRATCH" && GIT_CONFIG_GLOBAL=$W/gitconfig "$SRC/scripts/jeeves-git" --data-repo "$R" status --porcelain)"
 }
 
 t_no_data_repo() {
@@ -410,11 +410,11 @@ t_no_data_repo() {
   check "apply says the same" grep -q "run /jeeves:setup" <<< "$out"
   check "apply exit status 1" [ $rc = 1 ]
   mkdir -p "$W/claude/jeeves"; echo "$R" > "$W/claude/jeeves/data-repo"
-  check "the default folder given with no repo there gives way to the record (Claude Code fills in the default)" grep -q "^datarepo	$R$" <<< "$(cd "$SCRATCH" && "$SRC/bin/jeeves-status" --data-repo "~/jeeves-data")"
+  check "the default folder given with no repo there gives way to the record (Claude Code fills in the default)" grep -q "^datarepo	$R$" <<< "$(cd "$SCRATCH" && "$SRC/scripts/jeeves-status" --data-repo "~/jeeves-data")"
   check "and the record is kept" grep -qxF "$R" "$W/claude/jeeves/data-repo"
   rm -f "$W/claude/jeeves/data-repo"
   git clone -q "$W/remote.git" "$W/jeeves-data" 2>/dev/null
-  check "with no option set, the default ~/jeeves-data is used" grep -q "^datarepo	$W/jeeves-data$" <<< "$(cd "$SCRATCH" && "$SRC/bin/jeeves-status")"
+  check "with no option set, the default ~/jeeves-data is used" grep -q "^datarepo	$W/jeeves-data$" <<< "$(cd "$SCRATCH" && "$SRC/scripts/jeeves-status")"
   export JEEVES_DATA=$W/claude
   check "a folder that is not a git repo is refused" grep -q "not a git repository" <<< "$(snap)"
   check "and the message points to /jeeves:setup" grep -q "run /jeeves:setup" <<< "$(snap)"
@@ -456,10 +456,10 @@ t_edit_hook_escapes_json() {
   fi
 }
 
-status() { "$SRC/bin/jeeves-status" "$@"; }
+status() { "$SRC/scripts/jeeves-status" "$@"; }
 # Python validates JSON when it is there (on Windows, "python3" may be a stub that only prints a hint).
 have_python() { python3 -c pass >/dev/null 2>&1; }
-scan() { "$SRC/bin/jeeves-scan" "$@"; }
+scan() { "$SRC/scripts/jeeves-scan" "$@"; }
 
 t_status_lists_out_of_sync_paths() {
   snap >/dev/null
@@ -497,7 +497,7 @@ t_status_reports_diverged_and_dirty() {
   check "dirty" grep -q "^branch	main	dirty$" <<< "$out"
 }
 
-# The Go build's name for this machine, as bin/jeeves-status picks it.
+# The Go build's name for this machine, as scripts/jeeves-status picks it.
 go_build_name() {
   local os arch
   case "$OSTYPE" in darwin*) os=darwin ;; linux*) os=linux ;; msys*|cygwin*) os=windows ;; *) os=other ;; esac
@@ -505,7 +505,7 @@ go_build_name() {
   printf 'jeeves-%s-%s' "$os" "$arch"; [ $os = windows ] && printf .exe
 }
 # A copy of the plugin's scripts in $W/plugin, with no dist/ (tests add what they need).
-plugin_copy() { mkdir -p "$W/plugin" && cp -R "$SRC/bin" "$SRC/lib" "$W/plugin/"; }
+plugin_copy() { mkdir -p "$W/plugin" && cp -R "$SRC/scripts" "$W/plugin/"; }
 # The plugin copy's Go build: this machine's, from the checkout.
 plugin_build() { mkdir -p "$W/plugin/dist" && cp "$SRC/dist/$(go_build_name)" "$W/plugin/dist/"; }
 
@@ -555,7 +555,7 @@ t_another_devices_link_to_this_devices_record_is_never_taken() {
   check "main is not moved" [ "$(git -C "$R" rev-parse main)" != "$(git -C "$R" rev-parse origin/main)" ]
   check "this device's record is still a folder, as it was" bash -c '[ -d "$1/.sync-state" ] && [ ! -L "$1/.sync-state" ] && [ "$(cat "$1/.sync-state/hashes")" = "$2" ]' _ "$R" "$rec"
   check "nothing written outside" [ -z "$(ls -A "$W/outside")" ]
-  out=$("$SRC/bin/jeeves-merge" origin -m "other device"); rc=$?
+  out=$("$SRC/scripts/jeeves-merge" origin -m "other device"); rc=$?
   check "jeeves-merge origin refuses it too" bash -c '[ $1 = 1 ] && grep -q "origin/main is not merged" <<< "$2"' _ $rc "$out"
 }
 
@@ -571,7 +571,7 @@ t_a_link_or_record_anywhere_in_the_data_repo_is_refused() {
 
 t_a_data_repo_folder_inside_another_repo_is_refused() {
   mkdir -p "$W/outer/inner" && git init -q "$W/outer"
-  out=$(JEEVES_DATA="$W/outer/inner" "$SRC/bin/jeeves-status" 2>&1); rc=$?
+  out=$(JEEVES_DATA="$W/outer/inner" "$SRC/scripts/jeeves-status" 2>&1); rc=$?
   check "says it is a folder inside another repository" bash -c '[ $1 != 0 ] && grep -q "is a folder inside another git repository" <<< "$2"' _ $rc "$out"
 }
 
@@ -595,10 +595,10 @@ t_a_committed_link_is_refused_and_never_followed() {
   check "the outside file is not installed" bash -c '! grep -q "secret key" "$1"' _ "$W/claude/CLAUDE.md"
   out=$(snap 2>&1); rc=$?
   check "snapshot refuses too" bash -c 'grep -q "holds a link" <<< "$1" && [ $2 = 1 ]' _ "$out" $rc
-  check "the session-start hook says so and exits 0" bash -c 'out=$("$1/bin/jeeves-snapshot" --hook); [ $? = 0 ] && grep -q "holds a link" <<< "$out"' _ "$SRC"
+  check "the session-start hook says so and exits 0" bash -c 'out=$("$1/scripts/jeeves-snapshot" --hook); [ $? = 0 ] && grep -q "holds a link" <<< "$out"' _ "$SRC"
   out=$(status 2>&1); rc=$?
   check "status refuses too" bash -c 'grep -q "holds a link" <<< "$1" && [ $2 = 1 ]' _ "$out" $rc
-  check "deleting it and jeeves-commit remove it" bash -c 'rm "$2/home/CLAUDE.md" && "$1/bin/jeeves-commit" -m "link removed" -- home/CLAUDE.md' _ "$SRC" "$R"
+  check "deleting it and jeeves-commit remove it" bash -c 'rm "$2/home/CLAUDE.md" && "$1/scripts/jeeves-commit" -m "link removed" -- home/CLAUDE.md' _ "$SRC" "$R"
   check "and then status runs again" grep -q "^datarepo	" <<< "$(status)"
 }
 
@@ -663,27 +663,27 @@ t_a_new_data_repos_first_sync_is_ready_to_push() {
   echo "rules v2" > "$W/claude/CLAUDE.md"
   out=$(snap); rc=$?
   check "origin with no main yet is not called unreachable" bash -c '! grep -q "could not reach origin" <<< "$1"' _ "$out"
-  check "status says main is ahead, so the update skill pushes" grep -q "^main	ahead	[1-9][0-9]*	0$" <<< "$("$SRC/bin/jeeves-status")"
-  out=$("$SRC/bin/jeeves-push"); rc=$?
+  check "status says main is ahead, so the update skill pushes" grep -q "^main	ahead	[1-9][0-9]*	0$" <<< "$("$SRC/scripts/jeeves-status")"
+  out=$("$SRC/scripts/jeeves-push"); rc=$?
   check "the first push goes through" bash -c '[ $1 = 0 ] && [ "$(git -C "$2" rev-parse main)" = "$(git -C "$3" rev-parse main)" ]' _ $rc "$W/empty.git" "$R"
   git -C "$R" remote remove origin
-  check "with no origin at all: no-remote" grep -q "^main	no-remote	0	0$" <<< "$("$SRC/bin/jeeves-status")"
+  check "with no origin at all: no-remote" grep -q "^main	no-remote	0	0$" <<< "$("$SRC/scripts/jeeves-status")"
 }
 
 t_without_a_go_build_a_command_names_the_machines_jeeves_runs_on() {
   snap >/dev/null; plugin_copy
   mkdir -p "$W/plugin/dist"; echo x > "$W/plugin/dist/jeeves-plan9-mips"
-  out=$("$W/plugin/bin/jeeves-status" 2>&1); rc=$?
+  out=$("$W/plugin/scripts/jeeves-status" 2>&1); rc=$?
   check "exit status 1" [ $rc = 1 ]
   check "says there is no build for this machine, and where Jeeves runs" grep -q "^jeeves-status: no Go build for .* in dist/; Jeeves runs on macOS and Linux" <<< "$out"
   for hook in "jeeves-hook-edit" "jeeves-auto --hook-stop" "jeeves-auto --session-start"; do
-    out=$(echo '{}' | "$W/plugin/bin/"$hook 2>&1); rc=$?
+    out=$(echo '{}' | "$W/plugin/scripts/"$hook 2>&1); rc=$?
     check "the hook $hook exits 0 and says nothing" bash -c '[ $1 = 0 ] && [ -z "$2" ]' _ $rc "$out"
   done
-  out=$("$W/plugin/bin/jeeves-snapshot" --hook 2>/dev/null); rc=$?
+  out=$("$W/plugin/scripts/jeeves-snapshot" --hook 2>/dev/null); rc=$?
   check "the session-start snapshot exits 0 and says once why Jeeves does nothing here" bash -c '[ $1 = 0 ] && grep -q "^jeeves: Jeeves does nothing on this machine: no Go build" <<< "$2"' _ $rc "$out"
   rm -rf "$W/plugin/dist"
-  check "no dist/ at all: the same" grep -q "^jeeves-status: no Go build for" <<< "$("$W/plugin/bin/jeeves-status" 2>&1)"
+  check "no dist/ at all: the same" grep -q "^jeeves-status: no Go build for" <<< "$("$W/plugin/scripts/jeeves-status" 2>&1)"
 }
 
 t_a_go_build_that_cannot_start_says_so() {
@@ -691,11 +691,11 @@ t_a_go_build_that_cannot_start_says_so() {
   mkdir -p "$W/plugin/dist"; f=$W/plugin/dist/$(go_build_name)
   # NUL bytes, as every real build has: bash 3.2 runs a file without one as a shell script.
   printf '\177ELF\0\0\0 garbage' > "$f"; chmod +x "$f"
-  out=$("$W/plugin/bin/jeeves-status" 2>&1); rc=$?
+  out=$("$W/plugin/scripts/jeeves-status" 2>&1); rc=$?
   check "a build of the wrong format: exit status 1, and why" bash -c '[ $1 = 1 ] && grep -q "^jeeves-status: the Go build dist/.* did not start; Jeeves runs on" <<< "$2"' _ $rc "$out"
   case "$OSTYPE" in msys*|cygwin*) ;; *)
     chmod -x "$f"
-    out=$("$W/plugin/bin/jeeves-status" 2>&1); rc=$?
+    out=$("$W/plugin/scripts/jeeves-status" 2>&1); rc=$?
     check "a build that is not executable: exit status 1, and only why" bash -c '[ $1 = 1 ] && [ "$2" = "jeeves-status: the Go build dist/$3 is not executable; Jeeves runs on macOS and Linux (amd64 or arm64) and Windows (amd64)" ]' _ $rc "$out" "$(go_build_name)" ;;
   esac
 }
@@ -711,25 +711,26 @@ t_status_go_build_that_crashes_reports_it_and_does_not_fall_back() {
 
 t_the_launcher_finds_the_plugin_folder_however_it_is_called() {
   snap >/dev/null; plugin_copy; plugin_build
-  # The Go build runs <plugin folder>/bin/jeeves-verify from the session-start hook: a stand-in that names
+  # The Go build runs <plugin folder>/scripts/jeeves-verify from the session-start hook: a stand-in that names
   # the folder it was run from, and stops the hook there.
-  printf '#!/usr/bin/env bash\necho "from $(cd "$(dirname "$0")/.." && pwd)"\nexit 1\n' > "$W/plugin/bin/jeeves-verify"
-  chmod +x "$W/plugin/bin/jeeves-verify"
+  printf '#!/usr/bin/env bash\necho "from $(cd "$(dirname "$0")/.." && pwd)"\nexit 1\n' > "$W/plugin/scripts/jeeves-verify"
+  chmod +x "$W/plugin/scripts/jeeves-verify"
   export JEEVES_NO_WORKER=1
   want="from $W/plugin"
   ln -s "$W/plugin" "$W/link"
-  for p in "$W/plugin/bin/jeeves-snapshot" "$W/plugin/bin//jeeves-snapshot"; do
+  for p in "$W/plugin/scripts/jeeves-snapshot" "$W/plugin/scripts//jeeves-snapshot"; do
     check "$p: the plugin folder" grep -qxF "$want" <<< "$("$p" --hook 2>&1)"
   done
-  check "by a link: the link's folder" grep -qxF "from $W/link" <<< "$("$W/link/bin/../bin/jeeves-snapshot" --hook 2>&1)"
-  check "by a relative path" grep -qxF "$want" <<< "$(cd "$W/plugin" && bin/jeeves-snapshot --hook 2>&1)"
-  check "and by its bare name from bin/" grep -qxF "$want" <<< "$(cd "$W/plugin/bin" && bash jeeves-snapshot --hook 2>&1)"
-  # A bare name found on the PATH, from a folder whose parent holds a planted lib/launch.sh: never sourced.
-  mkdir -p "$W/x/y" "$W/x/lib"; printf 'echo planted; exit 0\n' > "$W/x/lib/launch.sh"
-  check "and by its bare name from the PATH, never a launcher relative to the current folder" grep -qxF "$want" <<< "$(cd "$W/x/y" && PATH="$W/plugin/bin:$PATH" bash jeeves-snapshot --hook 2>&1)"
+  check "by a link: the link's folder" grep -qxF "from $W/link" <<< "$("$W/link/scripts/../scripts/jeeves-snapshot" --hook 2>&1)"
+  check "by a relative path" grep -qxF "$want" <<< "$(cd "$W/plugin" && scripts/jeeves-snapshot --hook 2>&1)"
+  check "and by its bare name from scripts/" grep -qxF "$want" <<< "$(cd "$W/plugin/scripts" && bash jeeves-snapshot --hook 2>&1)"
+  # A bare name found on the PATH, from a folder that holds a planted launch.sh (and its parent a
+  # lib/launch.sh, where launchers before 2.1.0 looked): never sourced.
+  mkdir -p "$W/x/y" "$W/x/lib"; printf 'echo planted; exit 0\n' > "$W/x/lib/launch.sh"; cp "$W/x/lib/launch.sh" "$W/x/y/launch.sh"
+  check "and by its bare name from the PATH, never a launcher relative to the current folder" grep -qxF "$want" <<< "$(cd "$W/x/y" && PATH="$W/plugin/scripts:$PATH" bash jeeves-snapshot --hook 2>&1)"
   # Git for Windows starts a filter by the path in its config, which may be in Windows form (D:/...).
   case "$OSTYPE" in msys*|cygwin*)
-    for p in "$(cygpath -m "$W/plugin")/bin/jeeves-snapshot" "$(cygpath -w "$W/plugin")/bin/jeeves-snapshot"; do
+    for p in "$(cygpath -m "$W/plugin")/scripts/jeeves-snapshot" "$(cygpath -w "$W/plugin")/scripts/jeeves-snapshot"; do
       check "by a Windows path: $p" grep -qxF "$want" <<< "$(bash "$p" --hook 2>&1)"
     done ;;
   esac
@@ -870,7 +871,7 @@ t_apply_show_prints_every_incoming_change_and_installs_nothing() {
   check "the deletion is shown" grep -q "=== would remove agents/a.md" <<< "$out"
   check "nothing installed" grep -q "rules v1" "$W/claude/CLAUDE.md"
   check "nothing removed" [ -f "$W/claude/agents/a.md" ]
-  check "--show takes no other option" bash -c '! "$1" --show --force 2>/dev/null' _ "$SRC/bin/jeeves-apply"
+  check "--show takes no other option" bash -c '! "$1" --show --force 2>/dev/null' _ "$SRC/scripts/jeeves-apply"
   apply >/dev/null
   check "a deleted agent is removed without being held" [ ! -e "$W/claude/agents/a.md" ]
 }
@@ -907,7 +908,7 @@ t_snapshot_says_held_files_wait_for_the_users_ok() {
   check "it is not offered to jeeves-apply as a plain install" bash -c '! grep -q "the repo has newer" <<< "$1"' _ "$out"
 }
 
-risk() { "$SRC/bin/jeeves-risk" "$@"; }
+risk() { "$SRC/scripts/jeeves-risk" "$@"; }
 
 # A file committed straight into the index (a name this OS's file system may not hold).
 commit_blob() { # commit_blob <path> <content>
@@ -984,7 +985,7 @@ make_release() {
   (cd "$P" && find . -type f | sed 's|^\./||' | sort | tr '\n' '\0' | xargs -0 sha256sum > "$W/MANIFEST" && mv "$W/MANIFEST" MANIFEST &&
     ssh-keygen -q -Y sign -f "$W/key" -n jeeves-release MANIFEST </dev/null >/dev/null 2>&1)
 }
-verify() { "$W/plugin/bin/jeeves-verify" "$@"; }
+verify() { "$W/plugin/scripts/jeeves-verify" "$@"; }
 
 t_verify_checks_the_signed_release_and_lists_every_difference() {
   make_release
@@ -1000,17 +1001,17 @@ t_verify_checks_the_signed_release_and_lists_every_difference() {
   check "exit 0" [ $rc = 0 ]
   check "the hook says nothing when verified" [ -z "$(verify --hook)" ]
   fake ssh-keygen 'exit 1'
-  check "an unchanged MANIFEST is not checked again (a broken ssh-keygen is not called)" bash -c 'PATH=$1:$PATH "$2" | grep -q verified' _ "$W/fakebin" "$W/plugin/bin/jeeves-verify"
-  echo "# changed" >> "$W/plugin/bin/jeeves-git"; echo x > "$W/plugin/bin/jeeves-extra"; rm "$W/plugin/README.md"
+  check "an unchanged MANIFEST is not checked again (a broken ssh-keygen is not called)" bash -c 'PATH=$1:$PATH "$2" | grep -q verified' _ "$W/fakebin" "$W/plugin/scripts/jeeves-verify"
+  echo "# changed" >> "$W/plugin/scripts/jeeves-git"; echo x > "$W/plugin/scripts/jeeves-extra"; rm "$W/plugin/README.md"
   out=$(verify); rc=$?
-  check "a changed file is named" grep -q "changed: bin/jeeves-git" <<< "$out"
-  check "an added file is named" grep -q "not in the release: bin/jeeves-extra" <<< "$out"
+  check "a changed file is named" grep -q "changed: scripts/jeeves-git" <<< "$out"
+  check "an added file is named" grep -q "not in the release: scripts/jeeves-extra" <<< "$out"
   check "a missing file is named" grep -q "missing: README.md" <<< "$out"
   check "exit 1" [ $rc = 1 ]
-  ln -s jeeves-git "$W/plugin/bin/jeeves-link"; touch "$W/plugin/.orphaned_at"
+  ln -s jeeves-git "$W/plugin/scripts/jeeves-link"; touch "$W/plugin/.orphaned_at"
   mkdir -p "$W/plugin/.in_use"; touch "$W/plugin/.in_use/12345"
   out=$(verify)
-  check "an added link is named" grep -q "bin/jeeves-link" <<< "$out"
+  check "an added link is named" grep -q "scripts/jeeves-link" <<< "$out"
   check "Claude Code's own markers are not" bash -c '! grep -q -e orphaned_at -e in_use <<< "$1"' _ "$out"
   check "the hook prints the difference too" grep -q "differs from its signed release" <<< "$(verify --hook)"
   # A MANIFEST rewritten to match the changes no longer carries the release key's signature.
@@ -1022,7 +1023,7 @@ t_verify_checks_the_signed_release_and_lists_every_difference() {
   echo "$W/plugin" > "$CLAUDE_HOME/jeeves/dev-checkouts"
   out=$(verify); rc=$?
   check "a listed development checkout is not checked" grep -q "development checkout" <<< "$out"
-  check "and exits 0, silent in the hook" bash -c '[ $2 = 0 ] && [ -z "$("$1" --hook)" ]' _ "$W/plugin/bin/jeeves-verify" $rc
+  check "and exits 0, silent in the hook" bash -c '[ $2 = 0 ] && [ -z "$("$1" --hook)" ]' _ "$W/plugin/scripts/jeeves-verify" $rc
 }
 
 t_trust_keeps_the_key_recorded_at_setup() {
@@ -1038,12 +1039,12 @@ t_trust_keeps_the_key_recorded_at_setup() {
 t_session_start_runs_nothing_else_when_the_plugin_differs() {
   make_release; verify --trust >/dev/null
   echo "rules v2" > "$W/claude/CLAUDE.md"; n=$(commits)
-  echo "# changed" >> "$W/plugin/lib/launch.sh"
-  out=$("$W/plugin/bin/jeeves-snapshot" --hook); rc=$?
+  echo "# changed" >> "$W/plugin/scripts/launch.sh"
+  out=$("$W/plugin/scripts/jeeves-snapshot" --hook); rc=$?
   check "the notice is printed" grep -q "differs from its signed release" <<< "$out"
   check "the hook exits 0" [ $rc = 0 ]
   check "no snapshot was taken" [ "$(commits)" = "$n" ]
-  out=$("$W/plugin/bin/jeeves-snapshot" --hook --no-pull); rc=$?
+  out=$("$W/plugin/scripts/jeeves-snapshot" --hook --no-pull); rc=$?
   check "the edit hook's snapshot prints it too" grep -q "differs from its signed release" <<< "$out"
   check "and takes no snapshot either" bash -c '[ $1 = 0 ] && [ "$2" = "$3" ]' _ $rc "$(commits)" "$n"
 }
@@ -1061,25 +1062,25 @@ t_verify_without_openssh_8_1_says_so_and_jeeves_carries_on() {
   check "the check says the signature cannot be checked" grep -q "cannot be checked" <<< "$out"
   check "exit 3, not a difference" bash -c '[ $1 = 3 ] && ! grep -q differs <<< "$2"' _ $rc "$out"
   snap >/dev/null; echo "rules v2" > "$W/claude/CLAUDE.md"; n=$(commits)
-  out=$(PATH=$W/fakebin:$PATH "$W/plugin/bin/jeeves-snapshot" --hook)
+  out=$(PATH=$W/fakebin:$PATH "$W/plugin/scripts/jeeves-snapshot" --hook)
   check "the session-start hook prints the notice" grep -q "cannot be checked" <<< "$out"
   check "and still takes its snapshot" [ "$(commits)" != "$n" ]
 }
 
 t_development_checkouts_take_a_home_path_and_a_worktree() {
   make_release; verify --trust >/dev/null
-  echo "# changed" >> "$W/plugin/lib/launch.sh"; echo "gitdir: /elsewhere" > "$W/plugin/.git"
+  echo "# changed" >> "$W/plugin/scripts/launch.sh"; echo "gitdir: /elsewhere" > "$W/plugin/.git"
   echo "~/plugin" > "$CLAUDE_HOME/jeeves/dev-checkouts"
-  check "a folder written with ~ is recognised" bash -c 'HOME=$1 "$1/plugin/bin/jeeves-verify" | grep -q "development checkout"' _ "$W"
+  check "a folder written with ~ is recognised" bash -c 'HOME=$1 "$1/plugin/scripts/jeeves-verify" | grep -q "development checkout"' _ "$W"
   printf '/elsewhere\n%s' "$W/plugin" > "$CLAUDE_HOME/jeeves/dev-checkouts"
-  check "a last line with no newline counts too" bash -c '"$1" | grep -q "development checkout"' _ "$W/plugin/bin/jeeves-verify"
+  check "a last line with no newline counts too" bash -c '"$1" | grep -q "development checkout"' _ "$W/plugin/scripts/jeeves-verify"
   : > "$CLAUDE_HOME/jeeves/dev-checkouts"
-  cp "$SRC/lib/launch.sh" "$W/plugin/lib/launch.sh"
-  check "a worktree's .git file is not counted as a file of the release" bash -c '! "$1" | grep -q "not in the release: .git"' _ "$W/plugin/bin/jeeves-verify"
+  cp "$SRC/scripts/launch.sh" "$W/plugin/scripts/launch.sh"
+  check "a worktree's .git file is not counted as a file of the release" bash -c '! "$1" | grep -q "not in the release: .git"' _ "$W/plugin/scripts/jeeves-verify"
 }
 
 t_the_update_notice_names_the_release_installs_get_once_a_day() {
-  local mk=$W/marketplace.json u=$SRC/bin/jeeves-update-check ours major out
+  local mk=$W/marketplace.json u=$SRC/scripts/jeeves-update-check ours major out
   ours=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$SRC/.claude-plugin/plugin.json"); major=${ours%%.*}
   # The marketplace file as release step 9 writes it, pinning the given ref.
   pin() { printf '{\n  "plugins": [\n    {\n      "name": "jeeves",\n      "source": {\n        "source": "github",\n        "repo": "WinuxNomacs/jeeves",\n        "ref": "%s",\n        "sha": "0123456789abcdef0123456789abcdef01234567"\n      }\n    }\n  ]\n}\n' "$1" > "$mk"; }
@@ -1112,10 +1113,10 @@ t_the_update_notice_names_the_release_installs_get_once_a_day() {
   rm -f "$CLAUDE_HOME/jeeves/update-check"
   check "the session-start hook shows it" grep -q "is out" <<< "$(snap --hook)"
   rm -f "$CLAUDE_HOME/jeeves/update-check"
-  check "the edit hook does not check" bash -c '! "$1/bin/jeeves-snapshot" --hook --no-pull | grep -q "is out"' _ "$SRC"
+  check "the edit hook does not check" bash -c '! "$1/scripts/jeeves-snapshot" --hook --no-pull | grep -q "is out"' _ "$SRC"
 }
 
-restore() { "$SRC/bin/jeeves-restore" "$@"; }
+restore() { "$SRC/scripts/jeeves-restore" "$@"; }
 # A command on PATH that prints fixed output (or runs a small script), standing in for a system tool.
 fake() { # fake <name> <script body>
   mkdir -p "$W/fakebin"; printf '#!/bin/sh\n%s\n' "$2" > "$W/fakebin/$1"; chmod +x "$W/fakebin/$1"
@@ -1233,21 +1234,21 @@ t_settings_are_not_backed_up_and_old_copies_stay() {
 }
 
 t_init_creates_a_data_repo() {
-  out=$("$SRC/bin/jeeves-init" "$W/new" "$W/remote.git")
+  out=$("$SRC/scripts/jeeves-init" "$W/new" "$W/remote.git")
   check "says created" grep -q "created $W/new with origin" <<< "$out"
   check "on main" [ "$(git -C "$W/new" symbolic-ref --short HEAD)" = main ]
   check "one commit" [ "$(git -C "$W/new" rev-list --count HEAD)" = 1 ]
   check "files kept byte for byte (no line-ending conversion)" grep -qx '\* -text' "$W/new/.gitattributes"
   check "sync record ignored" grep -qx '.sync-state/' "$W/new/.gitignore"
   check "origin set" bash -c '[[ "$(git -C "$1" remote get-url origin)" == */remote.git ]]' _ "$W/new"
-  "$SRC/bin/jeeves-init" "$W/new" >/dev/null; rc=$?
+  "$SRC/scripts/jeeves-init" "$W/new" >/dev/null; rc=$?
   check "refuses a folder that is not empty" [ $rc = 1 ]
   JEEVES_DATA=$W/new snap --no-pull >/dev/null
   check "the first snapshot fills it" [ -f "$W/new/home/CLAUDE.md" ] && check "but not the settings, which are opt-in" [ ! -e "$W/new/hosts/testhost/settings.json" ]
 }
 
 # History cleanup. Times are hours after the init commit; JEEVES_NOW puts "now" at hour 240 (day 10).
-cleanup() { "$SRC/bin/jeeves-cleanup" "$@"; }
+cleanup() { "$SRC/scripts/jeeves-cleanup" "$@"; }
 at() { echo $(( $(git -C "$R" log --reverse --format=%ct main | head -1) + $1 * 3600 )); }
 commit_at() { # commit_at <repo> <hour> <text> [file]: a commit dated <hour>, adding <text> to <file> (log.txt)
   local f=${4:-log.txt}
@@ -1368,7 +1369,7 @@ t_other_device_switches_and_keeps_its_unpushed_change() {
   check "the disk copy is untouched" grep -q "from this device" "$W/claude/CLAUDE.md"
   check "main builds on the new origin/main" git -C "$R" merge-base --is-ancestor origin/main main
   check "and starts at the cleanup root" bash -c 'git -C "$1" log --format=%s main | tail -1 | grep -q "^jeeves-cleanup:"' _ "$R"
-  check "status lists no paths" [ -z "$("$SRC/bin/jeeves-status" | grep -Ev '^(datarepo|branch|main)	')" ]
+  check "status lists no paths" [ -z "$("$SRC/scripts/jeeves-status" | grep -Ev '^(datarepo|branch|main)	')" ]
   check "the old history is kept in a bundle" [ -f "$R/.sync-state/history-before-cleanup.bundle" ]
 }
 
@@ -1380,7 +1381,7 @@ t_other_device_switch_reports_a_conflict_when_both_changed() {
   check "says it switched" grep -q "switched to it" <<< "$out"
   check "reports a conflict, not an install" grep -q "changed both on disk and in the repo: CLAUDE.md" <<< "$out"
   check "the disk copy is untouched" grep -q "from this device" "$W/claude/CLAUDE.md"
-  base=$("$SRC/bin/jeeves-status" | awk -F'\t' '$1 == "conflict" { print $5 }')
+  base=$("$SRC/scripts/jeeves-status" | awk -F'\t' '$1 == "conflict" { print $5 }')
   check "the base is the version both last shared" [ "$base" = "$(printf 'rules v1\n' | git hash-object --stdin)" ]
   check "and it is still readable after the switch pruned the old history" git -C "$R" cat-file -e "$base"
 }
@@ -1406,7 +1407,7 @@ t_a_snapshot_killed_before_its_commit_is_taken_back_by_the_next() {
   check "the next snapshot records the newer edit" grep -q "committed CLAUDE.md" <<< "$out"
   check "the repo holds it" grep -q "rules v3" "$R/home/CLAUDE.md"
   check "the journal is gone" [ ! -e "$R/.git/jeeves/snapshot-copies" ]
-  check "apply has nothing to refuse" bash -c '! "$1/bin/jeeves-apply" 2>&1 | grep -q "uncommitted"' _ "$SRC"
+  check "apply has nothing to refuse" bash -c '! "$1/scripts/jeeves-apply" 2>&1 | grep -q "uncommitted"' _ "$SRC"
   # A journaled copy changed since (resolved by hand) is not taken back.
   echo "rules v4" > "$W/claude/CLAUDE.md"; cp "$W/claude/CLAUDE.md" "$R/home/CLAUDE.md"
   printf '%s\tCLAUDE.md\n' "$(git hash-object "$R/home/CLAUDE.md")" > "$R/.git/jeeves/snapshot-copies"
@@ -1468,16 +1469,16 @@ t_a_branch_left_by_an_unfinished_run_can_be_set_aside() {
   echo "rules v2" > "$W/claude/CLAUDE.md"
   check "the snapshot points to /jeeves:update" grep -q "not main (an unfinished change?).*run /jeeves:update" <<< "$(snap)"
   echo x >> "$R/home/CLAUDE.md"
-  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  out=$("$SRC/scripts/jeeves-merge" --leave); rc=$?
   check "--leave refuses uncommitted changes" bash -c '[ $1 = 1 ] && grep -q "has uncommitted changes on pref/half-done" <<< "$2"' _ $rc "$out"
   git -C "$R" -c core.autocrlf=false checkout -q -- home/CLAUDE.md
-  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  out=$("$SRC/scripts/jeeves-merge" --leave); rc=$?
   check "--leave goes back to main" bash -c '[ $1 = 0 ] && [ "$(git -C "$2" branch --show-current)" = main ]' _ $rc "$R"
   check "and keeps the branch with its commit" bash -c 'git -C "$1" log -1 --format=%s pref/half-done | grep -q "half a rule"' _ "$R"
   check "and says how to merge it later" grep -q "jeeves-merge pref/half-done" <<< "$out"
   check "snapshots go on" grep -q "committed CLAUDE.md" <<< "$(snap)"
   git -C "$R" switch -q -c topic
-  out=$("$SRC/bin/jeeves-merge" --leave); rc=$?
+  out=$("$SRC/scripts/jeeves-merge" --leave); rc=$?
   check "--leave refuses a branch Jeeves did not make" bash -c '[ $1 = 1 ] && grep -q "not a branch Jeeves makes" <<< "$2"' _ $rc "$out"
 }
 
@@ -1513,7 +1514,7 @@ t_automatic_cleanup_runs_only_when_due_and_configured() {
   check "origin has it" [ "$(git -C "$W/remote.git" rev-parse main)" = "$(git -C "$R" rev-parse main)" ]
   check "just cleaned up: not due again" [ -z "$(snap --hook)" ]
   pre_push "exit 1"; export JEEVES_NOW=$(at 600)
-  check "a failed automatic cleanup is reported and the hook exits 0" bash -c 'out=$("$1/bin/jeeves-snapshot" --hook); [ $? = 0 ] && grep -q "push refused or failed" <<< "$out"' _ "$SRC"
+  check "a failed automatic cleanup is reported and the hook exits 0" bash -c 'out=$("$1/scripts/jeeves-snapshot" --hook); [ $? = 0 ] && grep -q "push refused or failed" <<< "$out"' _ "$SRC"
 }
 
 # Guided setup. Stand-ins for gh and ssh in $W/bin answer as the FAKE_* variables say, and log their arguments.
@@ -1550,9 +1551,9 @@ F
   chmod +x "$W/bin/gh" "$W/bin/ssh"
   export JEEVES_GH=$W/bin/gh JEEVES_SSH=$W/bin/ssh
 }
-check_cmd() { "$SRC/bin/jeeves-check"; }
+check_cmd() { "$SRC/scripts/jeeves-check"; }
 field() { awk -F'\t' -v k="$1" '$1 == k { $1 = ""; sub(/^\t/, ""); print }' OFS='\t'; }
-ghcmd() { "$SRC/bin/jeeves-github" "$@"; }
+ghcmd() { "$SRC/scripts/jeeves-github" "$@"; }
 
 t_check_reports_a_signed_in_machine() {
   fake_tools; out=$(check_cmd)
@@ -1629,11 +1630,11 @@ t_plugin_files() {
       check "$f is valid JSON" python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$SRC/$f"
     fi
   done
-  check "SessionStart runs jeeves-snapshot --hook" grep -q 'bin/jeeves-snapshot --hook' "$SRC/hooks/hooks.json"
+  check "SessionStart runs jeeves-snapshot --hook" grep -q 'scripts/jeeves-snapshot --hook' "$SRC/hooks/hooks.json"
   check "PostToolUse matches Write|Edit" grep -q '"matcher": "Write|Edit"' "$SRC/hooks/hooks.json"
-  check "PostToolUse runs the edit hook" grep -q 'bin/jeeves-hook-edit' "$SRC/hooks/hooks.json"
-  check "Stop runs the background-update check" grep -q 'bin/jeeves-auto --hook-stop' "$SRC/hooks/hooks.json"
-  check "SessionStart shows background-update notices" grep -q 'bin/jeeves-auto --session-start' "$SRC/hooks/hooks.json"
+  check "PostToolUse runs the edit hook" grep -q 'scripts/jeeves-hook-edit' "$SRC/hooks/hooks.json"
+  check "Stop runs the background-update check" grep -q 'scripts/jeeves-auto --hook-stop' "$SRC/hooks/hooks.json"
+  check "SessionStart shows background-update notices" grep -q 'scripts/jeeves-auto --session-start' "$SRC/hooks/hooks.json"
   check "only the user starts /jeeves:autoupdate" grep -q '^disable-model-invocation: true' "$SRC/skills/autoupdate/SKILL.md"
   check "the update skill has an auto mode that asks nothing and runs nothing" bash -c 'grep -q "^## Auto mode (a background run)$" "$1" && grep -q "never use AskUserQuestion" "$1" && grep -q "run no command" "$1"' _ "$SRC/skills/update/SKILL.md"
   check "the update skill holds the run lock and releases it on every exit" bash -c 'grep -q "^Then \`jeeves-auto hold\`" "$1" && grep -q "run \`jeeves-auto release\` last" "$1"' _ "$SRC/skills/update/SKILL.md"
@@ -1646,8 +1647,9 @@ t_plugin_files() {
   wf=$SRC/.github/workflows/test.yml
   check "the workflow has no pull-request or schedule trigger" bash -c '! grep -Eq "^  (pull_request|pull_request_target|schedule):" "$1"' _ "$wf"
   check "the workflow's push trigger is for tags only" bash -c '[ "$(grep -A1 "^  push:" "$1" | tail -1 | sed "s/^ *//" | cut -d: -f1)" = tags ]' _ "$wf"
-  for f in "$SRC"/bin/*; do check "$f is executable" [ -x "$f" ]; done
-  check "lib.sh is not on the PATH" [ ! -e "$SRC/bin/lib.sh" ]
+  for f in "$SRC"/scripts/jeeves-*; do check "$f is executable" [ -x "$f" ]; done
+  check "no bin/ folder: on the PATH of every session, and claude.ai refuses a plugin with one" [ ! -e "$SRC/bin" ]
+  check "every hook runs a command that exists" bash -c 'for c in $(grep -o "/scripts/jeeves-[a-z-]*" "$1/hooks/hooks.json"); do [ -x "$1$c" ] || exit 1; done' _ "$SRC"
   sk=$SRC/skills/update/SKILL.md
   check "update skill exists" [ -f "$sk" ]
   check "update skill is named update" grep -q '^name: update$' "$sk"
@@ -1665,7 +1667,7 @@ t_plugin_files() {
   done
   check "the update skill sends a locked device to /jeeves:encryption" grep -q "point the user to \`/jeeves:encryption\`" "$SRC/skills/update/SKILL.md"
   check "one encryption command: encrypt, lock and unlock are gone" bash -c '[ -f "$1/skills/encryption/SKILL.md" ] && [ ! -e "$1/skills/encrypt" ] && [ ! -e "$1/skills/lock" ] && [ ! -e "$1/skills/unlock" ]' _ "$SRC"
-  check "no script or skill names a removed encryption command" bash -c '! grep -rqE "/jeeves:(unlock|lock|encrypt)([^a-z]|$)" "$1/bin" "$1/lib" "$1/skills" "$1/hooks" "$1/README.md"' _ "$SRC"
+  check "no script or skill names a removed encryption command" bash -c '! grep -rqE "/jeeves:(unlock|lock|encrypt)([^a-z]|$)" "$1/scripts" "$1/skills" "$1/hooks" "$1/README.md"' _ "$SRC"
   check "the encryption skill goes by the state: turn on, unlock, plain history, passphrase, lock" bash -c 'for h in "## First: the state" "## Turn on" "## Unlock" "## Plain history still on GitHub" "## Change the passphrase" "## Lock this device"; do grep -qxF "$h" "$1" || exit 1; done' _ "$SRC/skills/encryption/steps.md"
   # A skill only the user starts (disable-model-invocation) cannot be invoked by another skill: the Skill
   # tool refuses it. Its steps live in steps.md beside it, which it and setup read.
@@ -1697,7 +1699,7 @@ t_plugin_files() {
   check "only the user starts the jeeves skill" grep -q '^disable-model-invocation: true$' "$sk"
   check "the jeeves skill hands its request to the update skill" bash -c 'grep -q "skill \`jeeves:update\`" "$1" && grep -q "^Request: \$ARGUMENTS$" "$1"' _ "$sk"
   check "a bare /jeeves offers a rule idea first, then review and sync, the rules review, then undo" bash -c 'grep -q "^1\. \"Discuss a rule idea\"" "$1" && grep -q "^2\. \"Review and sync\"" "$1" && grep -q "^3\. \"Review my rules\"" "$1" && grep -q "^4\. \"Undo a recent change\"" "$1"' _ "$sk"
-  check "the jeeves skill allows the jeeves-git log it runs" grep -q '^  - Bash(jeeves-git log \*)$' "$sk"
+  check "the jeeves skill allows the jeeves-git log it runs" grep -qF '  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git log *)' "$sk"
   sk=$SRC/skills/review/SKILL.md
   check "the review changes the user's firm rules only with their agreement" grep -q "change only with their agreement in this run" "$sk"
   check "the review reads every memory, reviewed or not" grep -q "jeeves-memories list --all" "$sk"
@@ -1714,7 +1716,7 @@ t_plugin_files() {
   done
   check "setup records the release key and offers the deny rules" bash -c 'grep -qF "jeeves-verify --trust" "$1" && grep -qF "Edit(~/.claude/plugins/**)" "$1"' _ "$SRC/skills/setup/SKILL.md"
   check "update asks before installing a held skill, agent or command" grep -q "with the user's OK, asked once per run" "$SRC/skills/update/SKILL.md"
-  check "update may run the hold's options without a prompt" bash -c 'grep -qF "Bash(jeeves-apply --accept:*)" "$1" && grep -qF "Bash(jeeves-apply --show)" "$1"' _ "$SRC/skills/update/SKILL.md"
+  check "update may run the hold's options without a prompt" bash -c 'grep -qF "Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --accept:*)" "$1" && grep -qF "Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --show)" "$1"' _ "$SRC/skills/update/SKILL.md"
   check "the review commits each agreed rule on its own, and update can undo it" bash -c 'grep -q "One commit per agreed rule" "$1" && grep -q "\`review:\` message" "$2"' _ "$sk" "$SRC/skills/update/SKILL.md"
   check "the update skill counts /jeeves as the user running it" grep -q 'its short form `/jeeves`' "$SRC/skills/update/SKILL.md"
   for k in update setup restore cleanup encryption review; do
@@ -1722,13 +1724,14 @@ t_plugin_files() {
     check "$k skill gets the data repo from the plugin option" grep -q -- '--data-repo "${user_config.data_repo}"' "$sk"
     check "$k skill never runs a command after a cd into the data repo or a JEEVES_DATA= prefix" bash -c '! grep -q "cd <\|cd \"<\|\`JEEVES_DATA=" "$1"' _ "$sk"
     for sub in $(grep -o '`jeeves-git [a-z-]*' "$sk" | awk '{print $2}' | sort -u); do
-      check "$k skill allows the jeeves-git $sub it runs" grep -q "^  - Bash(jeeves-git $sub" "$sk"
+      check "$k skill allows the jeeves-git $sub it runs" grep -qF "  - Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git $sub" "$sk"
     done
     for c in $(grep -o '`jeeves-\(commit\|merge\|revert\|push\)[ `]' "$sk" | tr -d '` ' | sort -u); do
-      check "$k skill allows the $c it runs" grep -q "^  - Bash($c" "$sk"
+      check "$k skill allows the $c it runs" grep -qF "  - Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/$c" "$sk"
     done
     check "$k skill changes the data repo only through the commands that check it" bash -c '! grep -q "jeeves-git \(add\|commit\|merge\|push\|switch\|branch\|reset\|revert\|rm\)" "$1"' _ "$sk"
-    check "$k skill never lets folding away a secret run without the user seeing it" bash -c '! grep -q "Bash(jeeves-commit \*)\|Bash(jeeves-commit --fold" "$1"' _ "$sk"
+    check "$k skill allows no bare jeeves- command (no longer on the PATH)" bash -c '! grep -q "Bash(jeeves-" "$1"' _ "$sk"
+    check "$k skill never lets folding away a secret run without the user seeing it" bash -c '! grep -qE "Bash\(([^)]*/)?jeeves-commit (\\*|--fold)" "$1"' _ "$sk"
   done
 }
 
@@ -1748,7 +1751,7 @@ else echo "$PASS"; fi
 END
   chmod +x "$W/askpass"
 }
-encrypt() { "$SRC/bin/jeeves-encrypt" "$@"; }
+encrypt() { "$SRC/scripts/jeeves-encrypt" "$@"; }
 
 t_a_corrupted_cache_entry_is_dropped_never_served() {
   crypt_env; snap >/dev/null; encrypt on >/dev/null
@@ -1757,7 +1760,7 @@ t_a_corrupted_cache_entry_is_dropped_never_served() {
   touch "$R/home/CLAUDE.md"; git -C "$R" update-index --really-refresh >/dev/null 2>&1
   JEEVES_AGE_KEY=$key git -C "$R" add --renormalize home/CLAUDE.md
   check "the staged file is real ciphertext" bash -c 'git -C "$1" cat-file blob :home/CLAUDE.md | head -c 21 | grep -q age-encryption.org/v1' _ "$R"
-  check "and opens to the plain text" grep -qx "rules v1" <<< "$(git -C "$R" cat-file --textconv :home/CLAUDE.md 2>/dev/null || JEEVES_AGE_KEY=$key "$SRC/bin/jeeves-crypt" textconv <(git -C "$R" cat-file blob :home/CLAUDE.md))"
+  check "and opens to the plain text" grep -qx "rules v1" <<< "$(git -C "$R" cat-file --textconv :home/CLAUDE.md 2>/dev/null || JEEVES_AGE_KEY=$key "$SRC/scripts/jeeves-crypt" textconv <(git -C "$R" cat-file blob :home/CLAUDE.md))"
 }
 
 t_a_key_store_that_refuses_and_a_mismatched_identity_change_nothing() {
@@ -1775,7 +1778,7 @@ t_a_key_store_that_refuses_and_a_mismatched_identity_change_nothing() {
   git -C "$R" show HEAD:identity.age > "$W/identity.saved"
   # identity.age for another key, sealed with the same passphrase.
   printf '%s\n%s\n' "$PASS" "$PASS" > "$W/answers"
-  ( export JEEVES_DATA=$W/other-repo; git init -q -b main "$W/other-repo"; cd "$W/other-repo" && git commit -q --allow-empty -m x && "$SRC/bin/jeeves-encrypt" on >/dev/null 2>&1 )
+  ( export JEEVES_DATA=$W/other-repo; git init -q -b main "$W/other-repo"; cd "$W/other-repo" && git commit -q --allow-empty -m x && "$SRC/scripts/jeeves-encrypt" on >/dev/null 2>&1 )
   cp "$W/other-repo/identity.age" "$R/identity.age"
   out=$(encrypt unlock); rc=$?
   check "an identity.age for another key is refused" bash -c '[ $2 = 1 ] && grep -q "does not match the recipient file" <<< "$1"' _ "$out" $rc
@@ -1802,7 +1805,7 @@ encrypt_steps() {
   } 2>&1 | sed -e 's/age1[0-9a-z]*/<recipient>/g' -e 's/^\(jeeves encrypt:   JEEVES_DATA=\).*/\1.../' \
     -e 's/^\(jeeves encrypt: locked: .*key store\) (the files in .*/\1/'
 }
-encrypt_run() { "$SRC/bin/jeeves-encrypt" "$@"; echo "rc=$?"; }
+encrypt_run() { "$SRC/scripts/jeeves-encrypt" "$@"; echo "rc=$?"; }
 t_encrypt_answers_each_step_and_misstep() {
   crypt_env; snap >/dev/null
   want='encryption	off
@@ -1872,7 +1875,7 @@ t_encrypt_on_keeps_files_encrypted_in_git_and_plain_in_the_working_tree() {
   check "the passphrase is stored nowhere" bash -c '! grep -rqF "$1" "$2/.git" "$2/identity.age" "$3"' _ "$PASS" "$R" "$W/keys"
   check "the data repo is clean" [ -z "$(git -C "$R" status --porcelain)" ]
   check "a snapshot then has nothing to do" [ -z "$(snap)" ]
-  check "scan passes" "$SRC/bin/jeeves-scan" >/dev/null
+  check "scan passes" "$SRC/scripts/jeeves-scan" >/dev/null
   check "status says unlocked" grep -q "^encryption	unlocked" <<< "$(encrypt status)"
   echo "rules v2" > "$W/claude/CLAUDE.md"; snap >/dev/null
   check "a later change is stored encrypted" is_encrypted_blob "$R" HEAD:home/CLAUDE.md
@@ -2056,7 +2059,7 @@ t_scan_refuses_a_file_that_would_be_pushed_unencrypted() {
   crypt_env; snap >/dev/null; encrypt on >/dev/null; git -C "$R" push -q origin main 2>/dev/null
   echo plain > "$R/home/agents/p.md"
   stage_unfiltered home/agents/p.md; git -C "$R" commit -qm plain
-  out=$("$SRC/bin/jeeves-scan"); rc=$?
+  out=$("$SRC/scripts/jeeves-scan"); rc=$?
   check "names the file" grep -q "not encrypted: home/agents/p.md" <<< "$out"
   check "exit 1" [ $rc = 1 ]
 }
@@ -2067,7 +2070,7 @@ t_scan_refuses_plain_text_in_an_earlier_outgoing_commit() {
   stage_unfiltered home/agents/p.md; git -C "$R" commit -qm plain
   c=$(git -C "$R" rev-parse --short HEAD)
   git -C "$R" rm -qf home/agents/p.md; git -C "$R" commit -qm "removed again"
-  out=$("$SRC/bin/jeeves-scan"); rc=$?
+  out=$("$SRC/scripts/jeeves-scan"); rc=$?
   check "names the file and commit" grep -q "not encrypted: home/agents/p.md (commit $c)" <<< "$out"
   check "exit 1" [ $rc = 1 ]
 }
@@ -2077,13 +2080,13 @@ t_a_plain_file_in_an_encrypted_repo_is_folded_encrypted_not_accepted() {
   echo plain > "$R/home/agents/p.md"
   stage_unfiltered home/agents/p.md; git -C "$R" commit -qm plain
   # Git then sees the file as changed (its filter gives other bytes): committed again, it is stored encrypted.
-  "$SRC/bin/jeeves-commit" -m "agent p" -- home/agents/p.md >/dev/null
-  out=$("$SRC/bin/jeeves-push" 2>&1); rc=$?
+  "$SRC/scripts/jeeves-commit" -m "agent p" -- home/agents/p.md >/dev/null
+  out=$("$SRC/scripts/jeeves-push" 2>&1); rc=$?
   check "the push refuses the plain copy in the earlier commit" bash -c '[ $1 = 1 ] && grep -q "not encrypted: home/agents/p.md" <<< "$2"' _ $rc "$out"
   check "and names the fold, not --accept" bash -c 'grep -q "never pushed: fold the commits not yet pushed (jeeves-commit --fold)" <<< "$1" && ! grep -q -- "--accept" <<< "$1"' _ "$out"
-  "$SRC/bin/jeeves-commit" --fold -m "folded to encrypt a file" >/dev/null
+  "$SRC/scripts/jeeves-commit" --fold -m "folded to encrypt a file" >/dev/null
   check "after the fold it is stored encrypted" is_encrypted_blob "$R" HEAD:home/agents/p.md
-  check "the scan passes" "$SRC/bin/jeeves-scan" >/dev/null
+  check "the scan passes" "$SRC/scripts/jeeves-scan" >/dev/null
   check "the working tree is still plain" grep -qx plain "$R/home/agents/p.md"
   check "and clean" [ -z "$(git -C "$R" status --porcelain)" ]
 }
@@ -2098,7 +2101,7 @@ t_outgoing_checks_fail_closed_when_a_commit_cannot_be_read() {
   check "scan: exit 1 and why" bash -c '[ $1 = 1 ] && grep -q "could not read the outgoing commits" <<< "$2"' _ $rc "$out"
   out=$(risk); rc=$?
   check "risk: exit 1 and why" bash -c '[ $1 = 1 ] && grep -q "could not read the outgoing commits" <<< "$2"' _ $rc "$out"
-  out=$("$SRC/bin/jeeves-push"); rc=$?
+  out=$("$SRC/scripts/jeeves-push"); rc=$?
   check "push: nothing pushed" bash -c '[ $1 = 1 ] && grep -q "nothing pushed" <<< "$2"' _ $rc "$out"
   check "origin unchanged" [ "$(git -C "$W/remote.git" rev-parse main)" != "$(git -C "$R" rev-parse main)" ]
 }
@@ -2115,12 +2118,12 @@ t_cleanup_all_leaves_one_encrypted_commit_and_another_device_follows() {
   crypt_env; snap >/dev/null; git -C "$R" push -q origin main 2>/dev/null
   device_b; echo "rules v1" > "$W/claudeB/CLAUDE.md"; as_b snap >/dev/null; as_b apply >/dev/null
   encrypt on >/dev/null
-  out=$("$SRC/bin/jeeves-cleanup" --all); rc=$?
+  out=$("$SRC/scripts/jeeves-cleanup" --all); rc=$?
   check "cleanup --all succeeds" [ $rc = 0 ]
   check "one commit left" [ "$(git -C "$R" rev-list --count HEAD)" = 1 ]
   check "pushed" [ "$(git -C "$W/remote.git" rev-parse main)" = "$(git -C "$R" rev-parse HEAD)" ]
   check "no plain copy of CLAUDE.md is left on the remote" bash -c '! git -C "$1" log -p --no-textconv --all | grep -q "^+rules v1"' _ "$W/remote.git"
-  check "a second --all has nothing to do" grep -q "already one commit" <<< "$("$SRC/bin/jeeves-cleanup" --all)"
+  check "a second --all has nothing to do" grep -q "already one commit" <<< "$("$SRC/scripts/jeeves-cleanup" --all)"
   as_b encrypt unlock >/dev/null
   out=$(as_b snap)
   check "B switches to the new history" grep -q "switched to it" <<< "$out"
@@ -2134,7 +2137,7 @@ t_plain_history_left_on_github_is_reported_until_folded() {
   git -C "$R" push -q origin main 2>/dev/null   # pushed without the fold, as /jeeves:update would after a failed one
   check "status says the plain history is on origin" grep -q "^history	plain" <<< "$(encrypt status)"
   check "the snapshot says so" grep -q "still holds the plain files from before encryption" <<< "$(snap --hook)"
-  "$SRC/bin/jeeves-cleanup" --all >/dev/null
+  "$SRC/scripts/jeeves-cleanup" --all >/dev/null
   check "after the fold, status says nothing of it" bash -c '! grep -q "^history" <<< "$1"' _ "$(encrypt status)"
   check "nor does the snapshot" [ -z "$(snap --hook)" ]
 }
@@ -2162,7 +2165,7 @@ t_lock_removes_the_key_and_the_scripts_then_refuse() {
 
 t_a_new_data_repo_encrypted_before_its_first_snapshot_never_holds_plain_text() {
   crypt_env
-  "$SRC/bin/jeeves-init" "$W/fresh" >/dev/null; export JEEVES_DATA=$W/fresh R=$W/fresh
+  "$SRC/scripts/jeeves-init" "$W/fresh" >/dev/null; export JEEVES_DATA=$W/fresh R=$W/fresh
   check "encrypt on works on an empty data repo" grep -q "encrypted 0 files" <<< "$(encrypt on)"
   snap >/dev/null
   check "the first snapshot's CLAUDE.md is stored encrypted" is_encrypted_blob "$R" HEAD:home/CLAUDE.md
@@ -2174,7 +2177,7 @@ t_the_base_of_an_encrypted_file_stays_readable() {
   echo "rules only ever stored encrypted" > "$W/claude/CLAUDE.md"; snap >/dev/null
   echo "rules disk" > "$W/claude/CLAUDE.md"
   echo "rules repo" > "$R/home/CLAUDE.md"; git -C "$R" commit -qam repo
-  base=$("$SRC/bin/jeeves-status" | awk -F'\t' '$2 == "CLAUDE.md" { print $5 }')
+  base=$("$SRC/scripts/jeeves-status" | awk -F'\t' '$2 == "CLAUDE.md" { print $5 }')
   check "status gives a base" [ -n "$base" ] && [ "$base" != none ]
   check "git cat-file -p reads the base as plain text" grep -qx "rules only ever stored encrypted" <<< "$(git -C "$R" cat-file -p "$base")"
   git -C "$R" reflog expire --expire=now --all; git -C "$R" gc -q --prune=now
@@ -2184,7 +2187,7 @@ t_the_base_of_an_encrypted_file_stays_readable() {
 
 # ---- Background updates (jeeves-auto) ----
 
-autobin() { "$SRC/bin/jeeves-auto" "$@"; }
+autobin() { "$SRC/scripts/jeeves-auto" "$@"; }
 # A world for background runs: rules with a Security section, background updates on (no minimum size, no
 # interval), a project with its own CLAUDE.md, a session transcript, and a stand-in claude on the PATH that
 # does what FAKE_CLAUDE_MODE says (comma-separated): learn, queue, none, hang, fail, usage, remove-security,
@@ -2292,7 +2295,7 @@ t_background_updates_are_off_until_the_user_decides() {
   # copies them, and bash.exe does not start away from its DLLs).
   np=$(printf '%s\n' "$PATH" | tr ':' '\n' | while IFS= read -r d; do
     [ -e "$d/claude" ] || [ -e "$d/claude.exe" ] || [ -e "$d/claude.cmd" ] || printf '%s:' "$d"; done)
-  out=$(PATH=${np%:} "$SRC/bin/jeeves-auto" on)
+  out=$(PATH=${np%:} "$SRC/scripts/jeeves-auto" on)
   check "with no claude command, on says they stay on but cannot run" grep -q "background updates are on but cannot run" <<< "$out"
   check "and they stay on" grep -q '^enabled=yes$' "$CLAUDE_HOME/jeeves/auto.conf"
   L=$CLAUDE_HOME/jeeves/auto/run.lock; mkdir -p "${L%/*}"; echo "1 $(( $(date +%s) - 4000 )) manual 1" > "$L"
@@ -2313,7 +2316,7 @@ t_a_background_run_learns_pushes_installs_and_tells_the_user_once() {
   out=$(cd "$SCRATCH" && autobin --session-start)
   check "in another folder, the item is named as another project's" grep -q "1 item(s) from background updates are queued for other projects (proj)" <<< "$out"
   check "and not as waiting here" bash -c '! grep -q "wait for the user" <<< "$1"' _ "$out"
-  check "the change notice is shown once" bash -c '! "$1" --session-start | grep -q Undo' _ "$SRC/bin/jeeves-auto"
+  check "the change notice is shown once" bash -c '! "$1" --session-start | grep -q Undo' _ "$SRC/scripts/jeeves-auto"
   q=$(autobin queue)
   check "the queued item names the project" grep -qxF "project: $(git -C "$W/proj" rev-parse --show-toplevel)" <<< "$q"
   check "the queued item holds the proposal" grep -q 'run make lint' <<< "$q"
@@ -2404,7 +2407,7 @@ t_an_edit_that_removes_or_risks_is_set_aside_not_pushed() {
   check "a firm rule added to is refused" grep -q "set firmly was reworded or added to" <<< "$(auto_log)"
   check "an added HTML comment is refused" grep -q "an HTML comment was added" <<< "$(auto_log)"
   add_turn "summary"; FAKE_CLAUDE_MODE=learn,risky-summary auto_run
-  check "a risky summary is withheld from the notice" bash -c 'out=$("$1" --session-start); grep -q "summary was withheld" <<< "$out" && ! grep -q "curl" <<< "$out"' _ "$SRC/bin/jeeves-auto"
+  check "a risky summary is withheld from the notice" bash -c 'out=$("$1" --session-start); grep -q "summary was withheld" <<< "$out" && ! grep -q "curl" <<< "$out"' _ "$SRC/scripts/jeeves-auto"
   check "and from the commit message" bash -c '! git -C "$1" log -3 --format=%B | grep -q curl' _ "$R"
 }
 
@@ -2502,7 +2505,7 @@ t_one_background_run_at_a_time_and_the_users_run_comes_first() {
   out=$(JEEVES_AUTO_HOLD_WAIT=1 autobin hold); rc=$?
   check "the user's run waits, then says a background update is at work" bash -c '[ $1 = 1 ] && grep -q "still at work" <<< "$2"' _ $rc "$out"
   kill $live; wait $live 2>/dev/null
-  check "a lock whose process is gone is taken over" bash -c '"$1" hold | grep -q held' _ "$SRC/bin/jeeves-auto"
+  check "a lock whose process is gone is taken over" bash -c '"$1" hold | grep -q held' _ "$SRC/scripts/jeeves-auto"
   auto_run
   check "a background run skips while the user's run holds it" [ ! -e "$FAKE_LOG.args" ]
   autobin hold >/dev/null
@@ -2579,7 +2582,7 @@ t_another_devices_change_meanwhile_is_merged_or_the_edit_set_aside() {
 
 t_stopping_a_background_run_stops_its_child() {
   auto_env; FAKE_CLAUDE_MODE=hang
-  "$SRC/bin/jeeves-auto" run sess1 "$TP" "$W/proj" & sup=$!   # the script itself, not a subshell around it
+  "$SRC/scripts/jeeves-auto" run sess1 "$TP" "$W/proj" & sup=$!   # the script itself, not a subshell around it
   wait_for 20 test -s "$FAKE_LOG.pid"
   kill -TERM $sup; wait $sup 2>/dev/null
   check "the child is stopped with it" wait_for 15 bash -c '! kill -0 "$(cat "$1")" 2>/dev/null' _ "$FAKE_LOG.pid"
@@ -2589,7 +2592,7 @@ t_stopping_a_background_run_stops_its_child() {
 
 t_a_killed_supervisors_child_is_stopped_by_its_watchdog() {
   auto_env; FAKE_CLAUDE_MODE=hang
-  "$SRC/bin/jeeves-auto" run sess1 "$TP" "$W/proj" & sup=$!
+  "$SRC/scripts/jeeves-auto" run sess1 "$TP" "$W/proj" & sup=$!
   wait_for 20 test -s "$FAKE_LOG.pid"
   check "the child is recorded with its run folder" grep -q "jeeves-auto\." "$CLAUDE_HOME/jeeves/auto/child"
   case "$OSTYPE" in
@@ -2749,7 +2752,7 @@ t_an_edit_during_the_snapshot_is_recorded_and_never_undone_by_apply() {
   fake_cp "claude/CLAUDE.md" "if [ ! -e '$W/edited' ]; then \"\$real\" \"\$@\"; echo 'late edit' >> '$W/claude/CLAUDE.md'; touch '$W/edited'; exit 0; fi"
   with_fake_cp snap >/dev/null
   check "the repo holds the late edit" grep -q "late edit" "$R/home/CLAUDE.md"
-  check "status lists no paths" [ -z "$("$SRC/bin/jeeves-status" | grep -Ev '^(datarepo|branch|main)	')" ]
+  check "status lists no paths" [ -z "$("$SRC/scripts/jeeves-status" | grep -Ev '^(datarepo|branch|main)	')" ]
   apply >/dev/null
   check "apply left the late edit on disk" grep -q "late edit" "$W/claude/CLAUDE.md"
 }
@@ -2871,7 +2874,7 @@ t_apply_force_with_a_path_overwrites_only_that_file() {
   apply --force CLAUDE.md >/dev/null
   check "the named file gets the repo copy" grep -qx "repo side" "$W/claude/CLAUDE.md"
   check "the other conflict keeps its disk edit" grep -qx "disk side" "$W/claude/agents/a.md"
-  check "and is still a conflict" grep -q "^conflict	agents/a.md" <<< "$("$SRC/bin/jeeves-status")"
+  check "and is still a conflict" grep -q "^conflict	agents/a.md" <<< "$("$SRC/scripts/jeeves-status")"
 }
 
 t_snapshot_force_with_a_path_takes_only_that_file() {
@@ -2918,7 +2921,7 @@ t_conflict_markers_are_never_installed_or_recorded_unless_named() {
 t_scan_flags_conflict_markers_in_outgoing_commits() {
   snap >/dev/null; git -C "$R" push -q origin main 2>/dev/null
   markers > "$R/home/agents/a.md"; git -C "$R" commit -qam "a bad merge"
-  out=$("$SRC/bin/jeeves-scan"); rc=$?
+  out=$("$SRC/scripts/jeeves-scan"); rc=$?
   check "names the file" grep -q "possible conflict marker (an unfinished merge) at home/agents/a.md:2" <<< "$out"
   check "exit 1" [ $rc = 1 ]
 }
@@ -3031,7 +3034,7 @@ t_restore_leaves_a_file_whose_disk_copy_cannot_be_saved() {
   snap >/dev/null
   echo mine > "$W/claude/projects/-p/memory/m.md"
   mkdir -p "$R/.sync-state"; : > "$R/.sync-state/overwritten"   # a file where the folder of saved copies goes
-  out=$("$SRC/bin/jeeves-restore" testhost); rc=$?
+  out=$("$SRC/scripts/jeeves-restore" testhost); rc=$?
   check "says it was not restored" grep -q "not restored, left as they were: projects/-p/memory/m.md" <<< "$out"
   check "exit 1" [ $rc = 1 ]
   check "the disk copy is kept" grep -qx mine "$W/claude/projects/-p/memory/m.md"
@@ -3070,13 +3073,13 @@ t_continue_names_a_file_the_key_could_not_merge() {
   git -C "$R" -c core.autocrlf=false merge -q --no-ff side -m merged >/dev/null 2>&1
   # What the encrypted-merge driver writes when the key cannot be read.
   printf '<<<<<<< jeeves: not merged\nThe key could not be read.\nAbort the merge (jeeves-merge --abort), run /jeeves:encryption, then merge again.\n=======\n>>>>>>> jeeves\n' > "$R/home/agents/m.md"
-  out=$("$SRC/bin/jeeves-merge" --continue); rc=$?
+  out=$("$SRC/scripts/jeeves-merge" --continue); rc=$?
   check "names the file and what to do" bash -c '[ $1 = 1 ] && grep -q "home/agents/m.md was not merged (the key could not be read); run jeeves-merge --abort, then /jeeves:encryption" <<< "$2"' _ $rc "$out"
   check "the driver's note names jeeves-merge --abort" grep -q 'Abort the merge (jeeves-merge --abort)' "$SRC/internal/crypt/crypt.go"
   git -C "$R" merge --abort
 }
 
-mem() { "$SRC/bin/jeeves-memories" "$@"; }
+mem() { "$SRC/scripts/jeeves-memories" "$@"; }
 
 t_memories_lists_what_is_not_reviewed_yet_from_this_machine_and_other_devices() {
   mkdir -p "$W/claude/projects/-p/memory"
@@ -3095,10 +3098,10 @@ t_memories_lists_what_is_not_reviewed_yet_from_this_machine_and_other_devices() 
   check "the data repo is clean" [ -z "$(git -C "$R" status --porcelain)" ]
   check "nothing left to review" [ -z "$(mem list)" ]
   check "list --all still lists both, reviewed or not" [ "$(mem list --all | wc -l | tr -d ' ')" = 2 ]
-  check "list with another argument is refused" bash -c '"$1/bin/jeeves-memories" list --some 2>/dev/null; [ $? = 2 ]' _ "$SRC"
+  check "list with another argument is refused" bash -c '"$1/scripts/jeeves-memories" list --some 2>/dev/null; [ $? = 2 ]' _ "$SRC"
   echo "fact a, refined" > "$W/claude/projects/-p/memory/a.md"
   check "a changed memory is listed again" grep -q "a.md$" <<< "$(mem list)"
-  check "the snapshot after a record has no leftovers to refuse" bash -c '"$1/bin/jeeves-snapshot" >/dev/null; [ -z "$(git -C "$2" status --porcelain)" ]' _ "$SRC" "$R"
+  check "the snapshot after a record has no leftovers to refuse" bash -c '"$1/scripts/jeeves-snapshot" >/dev/null; [ -z "$(git -C "$2" status --porcelain)" ]' _ "$SRC" "$R"
 }
 
 t_memories_record_refuses_bad_input_and_another_branch() {
@@ -3146,7 +3149,7 @@ t_commands_that_change_things_go_through_one_worker() {
   out=$(JEEVES_TEST_PANIC=1 snap 2>&1); rc=$?
   check "a child that crashes: its message and status come back" grep -q "panic: JEEVES_TEST_PANIC" <<< "$out"
   check "crash status" [ $rc = 2 ]
-  "$SRC/bin/jeeves-status" >/dev/null
+  "$SRC/scripts/jeeves-status" >/dev/null
   check "a command that changes nothing runs in the caller" [ -z "$(ls "$(queue)" | grep -E '\.req$')" ]
 }
 
@@ -3257,7 +3260,7 @@ t_the_queue_refuses_when_full_or_unwritable_and_clears_old_answers() {
 }
 
 # The versioning commands (internal/version) and jeeves-git, which only reads.
-vc() { "$SRC/bin/jeeves-$1" "${@:2}"; }
+vc() { "$SRC/scripts/jeeves-$1" "${@:2}"; }
 # Another device's clone of the remote, which commits and pushes.
 other_pushes() { # other_pushes <path> <text> [<path> <text>...]
   [ -d "$W/other" ] || git clone -q "$W/remote.git" "$W/other" 2>/dev/null

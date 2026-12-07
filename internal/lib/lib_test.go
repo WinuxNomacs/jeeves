@@ -197,7 +197,7 @@ func TestALockedEncryptedRepoIsRefusedUnlessAllowed(t *testing.T) {
 		t.Errorf("with ALLOW_LOCKED: %v", err)
 	}
 	out, _ := exec.Command("git", "-C", repo, "config", "filter.jeeves.clean").Output()
-	if string(out) != `'/plugin/bin/jeeves-crypt' clean %f`+"\n" {
+	if string(out) != `'/plugin/scripts/jeeves-crypt' clean %f`+"\n" {
 		t.Errorf("filter not set up: %q", out)
 	}
 }

@@ -6,18 +6,24 @@ description: >-
 argument-hint: "<days> | auto <every days> [<keep days>] | off"
 disable-model-invocation: true
 allowed-tools:
-  - Bash(jeeves-cleanup --dry-run *)
-  - Bash(jeeves-status *)
-  - Bash(jeeves-snapshot)
-  - Bash(jeeves-scan)
-  - Bash(jeeves-git status *)
-  - Bash(jeeves-git log *)
-  - Bash(jeeves-commit --branch conf/*)
-  - Bash(jeeves-merge conf/*)
-  - Bash(jeeves-push)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-cleanup --dry-run *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-scan)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git log *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-commit --branch conf/*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-merge conf/*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-push)
 ---
 
 # Jeeves: clean up the data repo's history
+
+**Jeeves's commands** (`jeeves-status`, `jeeves-git` and the rest) are in `${CLAUDE_PLUGIN_ROOT}/scripts/`,
+not on the PATH. Run each as `"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-<name>" <arguments>`, alone in its Bash
+call: no `cd`, `;`, `&&`, `|`, variable or `echo` around it, so this skill's allow rules match it (anything
+else asks the user). A bare `jeeves-<name>` in this text, in a file it sends you to, or in a command's
+message means that path.
 
 Request: $ARGUMENTS
 
@@ -47,7 +53,7 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
 
 1. Run `jeeves-status --data-repo "${user_config.data_repo}"` and note its `datarepo` line; if it says
    Jeeves is not set up on this machine yet (or that its data repo is no longer recorded), stop and point the user to `/jeeves:setup`. Later commands find the data repo on
-   their own (that command records it for this device): run the `jeeves-` scripts bare, and git in the data
+   their own (that command records it for this device): run each `jeeves-` command by its path, alone, and git in the data
    repo as `jeeves-git <arguments>`, never with a `cd` into it.
 2. **No request:** show `jeeves.conf` (or say there is none, so no automatic cleanup) and ask what to do.
 3. **`<days>`** (a whole number, 1 or more): run `jeeves-cleanup --dry-run <days>` and show its line. If it

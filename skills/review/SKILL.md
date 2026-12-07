@@ -8,31 +8,31 @@ description: >-
 argument-hint: "[a rule or concern to start from, or nothing]"
 disable-model-invocation: true
 allowed-tools:
-  - Bash(jeeves-verify)
-  - Bash(jeeves-verify --trust)
-  - Bash(jeeves-status *)
-  - Bash(jeeves-snapshot)
-  - Bash(jeeves-snapshot --no-pull)
-  - Bash(jeeves-snapshot --force:*)
-  - Bash(jeeves-apply)
-  - Bash(jeeves-apply --force:*)
-  - Bash(jeeves-apply --show)
-  - Bash(jeeves-apply --accept:*)
-  - Bash(jeeves-revert *)
-  - Bash(jeeves-memories:*)
-  - Bash(jeeves-scan)
-  - Bash(jeeves-risk)
-  - Bash(jeeves-git status *)
-  - Bash(jeeves-git log *)
-  - Bash(jeeves-git diff *)
-  - Bash(jeeves-git show *)
-  - Bash(jeeves-git cat-file *)
-  - Bash(jeeves-git ls-files *)
-  - Bash(jeeves-commit -m *)
-  - Bash(jeeves-commit --branch pref/*)
-  - Bash(jeeves-merge *)
-  - Bash(jeeves-push)
-  - Bash(jeeves-push --accept *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot --no-pull)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot --force:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --force:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --show)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-apply --accept:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-revert *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-memories:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-scan)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-risk)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git status *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git log *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git diff *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git show *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git cat-file *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git ls-files *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-commit -m *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-commit --branch pref/*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-merge *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-push)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-push --accept *)
   - Bash(git rev-parse --show-toplevel)
   - Bash(git switch -c claude-md/*)
   - Bash(git switch -)
@@ -43,6 +43,12 @@ allowed-tools:
 ---
 
 # Jeeves: review the rules with the user
+
+**Jeeves's commands** (`jeeves-status`, `jeeves-git` and the rest) are in `${CLAUDE_PLUGIN_ROOT}/scripts/`,
+not on the PATH. Run each as `"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-<name>" <arguments>`, alone in its Bash
+call: no `cd`, `;`, `&&`, `|`, variable or `echo` around it, so this skill's allow rules match it (anything
+else asks the user). A bare `jeeves-<name>` in this text, in a file it sends you to, or in a command's
+message means that path.
 
 Request: $ARGUMENTS
 
@@ -118,7 +124,7 @@ then go on. If it says the key differs from the one trusted, stop and show its m
 development checkout, or a version without a release key) go on without mentioning it. Note the session's project first: `git rev-parse --show-toplevel` in the session's working folder (outside
 a git repo there is no project part). Then `jeeves-status --data-repo "${user_config.data_repo}"`. If the
 device is locked, stop and point the user to `/jeeves:encryption`; if it says Jeeves is not set up on this machine yet (or that its data repo is no longer recorded) or it is not a git
-repository, point them to `/jeeves:setup`. From here on, run the `jeeves-` scripts bare and git in the data
+repository, point them to `/jeeves:setup`. From here on, run each `jeeves-` command by its path, alone and git in the data
 repo as `jeeves-git <arguments>`; never `cd` into the data repo or set `JEEVES_DATA` before a command (a
 permission rule does not match past either). Paths such as `home/CLAUDE.md` are under the folder on the
 `datarepo` line.
