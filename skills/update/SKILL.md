@@ -11,6 +11,7 @@ description: >-
   settings.json or keybindings.json: those are per device.
 argument-hint: "[change to make, or nothing to sync]"
 allowed-tools:
+  - Read(~/.claude/CLAUDE.md)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto hold)

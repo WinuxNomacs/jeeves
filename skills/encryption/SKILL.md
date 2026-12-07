@@ -8,6 +8,7 @@ description: >-
 argument-hint: "[passphrase | lock]"
 disable-model-invocation: true
 allowed-tools:
+  - Read(/${CLAUDE_SKILL_DIR}/steps.md)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-encrypt status)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot)

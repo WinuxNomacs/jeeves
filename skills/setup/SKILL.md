@@ -7,6 +7,8 @@ description: >-
 argument-hint: "[git URL of an existing data repo]"
 disable-model-invocation: true
 allowed-tools:
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/encryption/steps.md)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/restore/steps.md)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-check *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow status)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-allow decline)

@@ -8,6 +8,7 @@ description: >-
 argument-hint: "[a rule or concern to start from, or nothing]"
 disable-model-invocation: true
 allowed-tools:
+  - Read(~/.claude/CLAUDE.md)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)

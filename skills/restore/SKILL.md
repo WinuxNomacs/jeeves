@@ -6,6 +6,7 @@ description: >-
 argument-hint: "<host>"
 disable-model-invocation: true
 allowed-tools:
+  - Read(/${CLAUDE_SKILL_DIR}/steps.md)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-restore)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-restore *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)
