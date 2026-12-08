@@ -10,19 +10,14 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var (
-	getConsoleWindow = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetConsoleWindow")
-	isWindowVisible  = windows.NewLazySystemDLL("user32.dll").NewProc("IsWindowVisible")
-)
+var getConsoleWindow = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetConsoleWindow")
 
-// consoleWindowVisible: this process has a console window on screen.
-func consoleWindowVisible() bool {
+// consoleWindow: this process's console has a window. Only a real Windows desktop tells the flags apart:
+// on CI's runner even the old DETACHED_PROCESS gave the probe no console window (checked 2026-12-08), so
+// this test passes there either way. Run it on a desktop after changing how processes start.
+func consoleWindow() bool {
 	h, _, _ := getConsoleWindow.Call()
-	if h == 0 {
-		return false
-	}
-	v, _, _ := isWindowVisible.Call(h)
-	return v != 0
+	return h != 0
 }
 
 func TestWhatADetachedProcessStartsOpensNoConsoleWindow(t *testing.T) {
@@ -42,7 +37,7 @@ func TestWhatADetachedProcessStartsOpensNoConsoleWindow(t *testing.T) {
 	switch strings.TrimSpace(string(b)) {
 	case "false":
 	case "true":
-		t.Error("a console program started under a detached process opened a visible window")
+		t.Error("a console program started under a detached process got a console window")
 	default:
 		t.Fatalf("the probe did not report (%q)", b)
 	}

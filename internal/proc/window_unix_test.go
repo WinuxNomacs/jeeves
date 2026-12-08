@@ -2,5 +2,5 @@
 
 package proc
 
-// consoleWindowVisible: no console windows here.
-func consoleWindowVisible() bool { return false }
+// consoleWindow: no console windows here.
+func consoleWindow() bool { return false }
