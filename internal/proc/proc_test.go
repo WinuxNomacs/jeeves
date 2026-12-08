@@ -41,8 +41,8 @@ func TestMain(m *testing.M) {
 		c.Env = append(os.Environ(), "PROC_TEST_ROLE=window-probe")
 		c.Run()
 		os.Exit(0)
-	case "window-probe": // says whether it got a console window the user can see
-		os.WriteFile(os.Getenv("PROC_TEST_OUT"), []byte(strconv.FormatBool(consoleWindowVisible())+"\n"), 0o600)
+	case "window-probe": // says whether its console has a window
+		os.WriteFile(os.Getenv("PROC_TEST_OUT"), []byte(strconv.FormatBool(consoleWindow())+"\n"), 0o600)
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
