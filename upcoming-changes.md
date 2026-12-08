@@ -220,6 +220,26 @@ Dropped after checking: "a rule ending in ` *` does not match the bare command" 
 2026-12-07: it matches). Design limits kept, already disclosed: incoming `home/CLAUDE.md` is not held;
 risk patterns are heuristics; a background run's additions are not line-capped (noted for a later look).
 
+## Version command and a single background-updates offer (the user's request, 2026-12-08)
+
+Request: a Jeeves command `version` that reports the version and the install path; and the background-updates
+reminder only once after install, so the user is not pestered. Decided with the user (2026-12-08):
+- **Which reminder:** the background-updates offer (`jeeves-auto --session-start`, printed at every session
+  start while `auto.conf` was missing). Now once per device: the hook writes `~/.claude/jeeves/auto/offered`
+  before printing, and prints only while neither it nor `auto.conf` exists. The new-release notice stays
+  once a day.
+- **What `version` reports:** the version in `plugin.json`, the plugin folder (this OS's form) and how it is
+  loaded (the marketplace install under `<config>/plugins/cache`, a development checkout listed in
+  `dev-checkouts`, or a folder loaded directly). Offline: no check for a newer release.
+
+Built (`feat/version-and-one-offer`): `jeeves-version` (`internal/about/`, read-only, not through the
+worker), the `/jeeves:version` skill (user-only, like the rest), and `/jeeves` answers a request that only
+asks for the version with `jeeves-version` instead of handing it to update. Tests:
+`t_jeeves_version_names_the_version_the_folder_and_how_it_is_loaded`, and the once-only check in
+`t_background_updates_are_off_until_the_user_decides` (seen failing on the old code). Failure modes: the mark
+cannot be written (a read-only `~/.claude/jeeves`): the offer comes again, the hook still exits 0; Claude
+does not relay the one offer: the user learns of `/jeeves:autoupdate` from the README or `/jeeves`.
+
 ## Bug: console windows on Windows (the user's report, 2026-12-08)
 
 A console window kept opening when Jeeves commands ran on native Windows. Cause: the worker and background
@@ -1421,6 +1441,8 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Version command and a single background-updates offer** (2026-12-08, `feat/version-and-one-offer`):
+  details above. Released in the next release (2.2.0: a new command).
 - **Pre-release review fixes** (2026-12-07): findings 1-23, details above under "Pre-release review
   2026-12-07".
 - **Commands out of bin/** (2026-12-07, `feat/scripts-dir`): `scripts/` holds the launchers and `launch.sh`;

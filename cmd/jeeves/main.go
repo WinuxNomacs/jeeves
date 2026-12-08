@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/WinuxNomacs/jeeves/internal/about"
 	"github.com/WinuxNomacs/jeeves/internal/allow"
 	"github.com/WinuxNomacs/jeeves/internal/apply"
 	"github.com/WinuxNomacs/jeeves/internal/auto"
@@ -57,12 +58,13 @@ var commands = map[string]func(lib.Env, []string, io.Writer, io.Writer) int{
 	"snapshot":     snapshot.Run,
 	"status":       status.Run,
 	"update-check": updatecheck.Run,
+	"version":      about.Run,
 	"worker":       worker.Serve,
 }
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: jeeves <command> [arguments]   (commands: apply, auto, check, cleanup, commit, crypt, encrypt, git, github, hook-edit, init, memories, merge, push, restore, revert, risk, scan, snapshot, status, update-check, worker)")
+		fmt.Fprintln(os.Stderr, "usage: jeeves <command> [arguments]   (commands: apply, auto, check, cleanup, commit, crypt, encrypt, git, github, hook-edit, init, memories, merge, push, restore, revert, risk, scan, snapshot, status, update-check, version, worker)")
 		os.Exit(2)
 	}
 	if os.Getenv("JEEVES_TEST_PANIC") == "1" { // the tests' way to make the program crash
