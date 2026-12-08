@@ -1790,6 +1790,10 @@ Suite 105 passed (2026-11-19).
   signed again, CI green). Tagged `v2.0.2` on 60abc15 by Claude (the user's word for this release), the
   tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
 - Release 2.1.1 (2026-12-08): the Windows console-window fix ("Bug: console windows on Windows" above).
+  Independent review (no bug; one leftover noted there); the window test run on a Windows desktop; suite
+  202 passed, REHEARSAL OK from `v2.1.0`; CI on the release branch green; tagged `v2.1.1` on 50e512e by
+  Claude (the user's word for this release), the tag's CI green, marketplace pinned. The user upgrades the
+  Windows host with Claude on 2026-12-09 and confirms no windows appear.
 - Release 2.1.0 (2026-12-08): commands out of `bin/` into `scripts/`, the read-only allow rule, the
   upgrade smoke test, and the fixes from the pre-release review (findings 1-23). Checks: syntax,
   `validate --strict` clean, gofmt, vet, `go test`, `build-go.sh --check`, the suite (202 passed, no skips),
