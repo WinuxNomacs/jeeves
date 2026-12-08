@@ -1820,6 +1820,7 @@ t_plugin_files() {
     check "the $s skill reads this device's memories without a prompt" grep -qF "Read(~/.claude/projects/*/memory/**)" "$SRC/skills/$s/SKILL.md"
     check "the $s skill holds background updates while it works" bash -c 'grep -qF "scripts/jeeves-auto hold)" "$1" && grep -qF "scripts/jeeves-auto release)" "$1" && grep -q "Then \`jeeves-auto hold\`" "$1"' _ "$SRC/skills/$s/SKILL.md"
   done
+  check "the cleanup skill reads jeeves.conf with a command it allows" bash -c 'grep -qF "\`jeeves-git show main:jeeves.conf\`" "$1" && grep -qF "  - Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git show main:jeeves.conf)" "$1"' _ "$SRC/skills/cleanup/SKILL.md"
   check "the cleanup skill runs no pipe" bash -c '! grep -q "\`jeeves-[^\`]*|" "$1"' _ "$SRC/skills/cleanup/SKILL.md"
   for k in update setup restore cleanup encryption review; do
     sk=$SRC/skills/$k/SKILL.md

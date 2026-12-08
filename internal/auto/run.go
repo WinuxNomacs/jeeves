@@ -81,7 +81,9 @@ func (u *runner) cleanup() {
 	// The records name this run only while no later run has taken the lock over (a stale lock after a sleep):
 	// another run's records are left for it.
 	if u.run != "" {
-		if lib.NativePath(firstLine(u.dir+"/run-dir")) == u.run {
+		// Compared in the form it was written (Git Bash's on Windows): cygpath -w gives back backslashes,
+		// never the folder's own spelling.
+		if firstLine(u.dir+"/run-dir") == lib.ShellPath(u.run) {
 			os.Remove(u.dir + "/run-dir")
 		}
 		os.RemoveAll(u.run)
