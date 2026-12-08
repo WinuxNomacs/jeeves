@@ -2,9 +2,9 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Release 2.1.0: the upgrade smoke test from 2.0.3 on the signed release branch
-  (the user asked for it), then the user's live check on Windows (below, "Windows checks for 2.1.0")
-- **The user's, any time:** submit the current release (2.0.3) in the Anthropic portal (blocked by the `bin/` warning until "Commands out of bin/") (below, "Anthropic directory submission")
+- **Up next:** (empty; the user's live check on Windows for 2.1.0 is still open, below, "Windows checks
+  for 2.1.0")
+- **The user's, any time:** submit the current release (2.1.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
@@ -1768,8 +1768,23 @@ Suite 105 passed (2026-11-19).
   new no-claude check failing there (its links to tools are copies in Git Bash; fixed in the test, manifest
   signed again, CI green). Tagged `v2.0.2` on 60abc15 by Claude (the user's word for this release), the
   tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
-- Release 2.1.0 (2026-12-07): commands out of `bin/` into `scripts/`, the read-only allow rule, the
-  upgrade smoke test, and the fixes from the pre-release review (findings 1-23).
+- Release 2.1.0 (2026-12-08): commands out of `bin/` into `scripts/`, the read-only allow rule, the
+  upgrade smoke test, and the fixes from the pre-release review (findings 1-23). Checks: syntax,
+  `validate --strict` clean, gofmt, vet, `go test`, `build-go.sh --check`, the suite (202 passed, no skips),
+  REHEARSAL OK from `v2.0.3`; Windows covered by CI's Windows job and the Go tests run locally under Git
+  Bash. CI's Windows job on the first release commit found `fix/windows-run-dir` (a background run's own
+  `run-dir` record never removed on Windows: cygpath -w's spelling). The upgrade smoke test from 2.0.3
+  (real Claude Code 2.1.337 sessions, about 6 million tokens, mostly cache reads): upgrade, open session
+  across it, background runs on both, mixed devices both ways (encrypted), rollback and back, dev setup;
+  10 of 2.0.3's denials gone; it found `fix/cleanup-reads-conf` (no allowed way to read `jeeves.conf`, both
+  versions) and a harness bug (`login-cmd` without `JEEVES_HOST`: an empty `hosts/<this machine>/` in the
+  scratch data repo; fixed after the release). Denials both versions share, left as prompts the user
+  answers: `/jeeves:review` starting `jeeves:update` through the Skill tool; reading `home/CLAUDE.md` until
+  the read rule is accepted (a headless session cannot answer the offer). Signed manifest; CI on the
+  release branch green on three OSes; tagged `v2.1.0` on 79f4f1f by Claude (the user's word for this
+  release: "tag and publish when ci is green"), the tag's CI green, marketplace pinned (fcdaafa); a fresh
+  scratch install from GitHub got 2.1.0 (no `bin/`, builds executable, verified). The user's Windows live
+  check was not run before the tag (their call); it stays open.
 - Release 2.0.3 (2026-12-06): the option's default overriding the record (Claude Code 2.1.337; "Bug: the
   option's default overrides the record" above), the review text gaps, the README security model. From the
   release review (an independent reviewer and my pass), `fix/check-uses-record`: `jeeves-check` reads the

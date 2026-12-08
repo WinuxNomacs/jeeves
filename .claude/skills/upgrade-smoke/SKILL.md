@@ -67,6 +67,11 @@ step. A guard failure (exit 9) stops everything: report it, touch nothing more.
    folder, the builds are executable, git's filter in the encrypted data repo runs the new version's
    `jeeves-crypt` (rewritten by the first command), `git log -p` runs.
 
+   A second candidate commit with the same version (a fix after this step) is not fetched: Claude Code
+   reuses its cached `<version>` folder, and `jeeves-verify` passes on the old files. Pin the old release,
+   `update a`, delete `home-a/.claude/plugins/cache/jeeves/jeeves/<version>/`, then pin the new commit and
+   `update a` (seen 2026-12-08).
+
 6. **Under the open session:** `$SM $S say held "/jeeves:update"` again, then `$SM $S close held`: the old
    session keeps working (Claude Code keeps the old cache folder while it is in use).
 

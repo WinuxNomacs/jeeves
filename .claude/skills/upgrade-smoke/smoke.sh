@@ -196,11 +196,13 @@ case "$cmd" in
     say "sign in once for each device: $0 $D login-cmd" ;;
 
   login-cmd)
-    # The commands the user runs in their own terminal, one per device, then /login and /exit in each.
+    # The commands the user runs in their own terminal, one per device, then /login and /exit in each. The
+    # same variables as X: the session's start-up hook runs Jeeves (without JEEVES_HOST it backed up as
+    # this machine's own name, 2026-12-08).
     for dev in a b; do
-      printf 'cd %q && env -i HOME=%q PATH=%q USER=%q LANG=%q TERM="$TERM" CLAUDE_CONFIG_DIR=%q %q\n' \
+      printf 'cd %q && env -i HOME=%q PATH=%q USER=%q LANG=%q TERM="$TERM" TMPDIR=%q CLAUDE_CONFIG_DIR=%q JEEVES_HOST=%q JEEVES_KEYSTORE=file JEEVES_KEY_DIR=%q JEEVES_ASKPASS=%q %q\n' \
         "$D/proj" "$D/home-$dev" "$D/home-$dev/bin:/usr/local/bin:/usr/bin:/bin" "${USER:-smoke}" \
-        "${LANG:-C.UTF-8}" "$D/home-$dev/.claude" "$CLAUDE_BIN"
+        "${LANG:-C.UTF-8}" "$D/tmp" "$D/home-$dev/.claude" "smoke-$dev" "$D/home-$dev/keys" "$D/askpass" "$CLAUDE_BIN"
     done ;;
 
   signed-in)
