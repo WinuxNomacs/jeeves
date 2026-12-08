@@ -12,6 +12,7 @@ allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-scan)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git status *)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git log *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git show main:jeeves.conf)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-commit --branch conf/*)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-merge conf/*)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-push)
@@ -55,7 +56,8 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    Jeeves is not set up on this machine yet (or that its data repo is no longer recorded), stop and point the user to `/jeeves:setup`. Later commands find the data repo on
    their own (that command records it for this device): run each `jeeves-` command by its path, alone, and git in the data
    repo as `jeeves-git <arguments>`, never with a `cd` into it.
-2. **No request:** show `jeeves.conf` (or say there is none, so no automatic cleanup) and ask what to do.
+2. **No request:** show `jeeves.conf`, read with `jeeves-git show main:jeeves.conf` (it fails when there is
+   none: then say so, so no automatic cleanup), and ask what to do.
 3. **`<days>`** (a whole number, 1 or more): run `jeeves-cleanup --dry-run <days>` and show its line. If it
    finds nothing to remove, say so and stop. Otherwise make sure the user understands what they lose before
    asking: those commits (their history, not the files, which stay as they are) are removed from GitHub and
