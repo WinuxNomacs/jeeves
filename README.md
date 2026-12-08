@@ -47,7 +47,7 @@ them for you:
 |---|---|---|
 | SessionStart | every session start | `jeeves-snapshot --hook`: once a day, says when a newer Jeeves release is out; pulls the data repo, records what changed in `~/.claude`, backs up this device, commits on `main`; then the automatic history cleanup, if it is turned on and due |
 | PostToolUse (`Write\|Edit`) | right after Claude edits `~/.claude/CLAUDE.md` | `jeeves-snapshot --hook --no-pull`, reported as a system message when something needs attention |
-| SessionStart | every session start | `jeeves-auto --session-start`: what background updates changed or left for you, and, the first session start after install while you have not decided, a one-line mention of `/jeeves:autoupdate` (once per device) |
+| SessionStart | every session start | `jeeves-auto --session-start`: what background updates changed or left for you, and, while you have not decided, a one-line mention of `/jeeves:autoupdate` at the next session start only (once per device) |
 | Stop | each time Claude finishes a reply | `jeeves-auto --hook-stop`: only with background updates on, starts one in the background when it is due; otherwise ends at once |
 
 In hook mode the scripts print only when something needs attention (a conflict, newer files to install, a
@@ -68,7 +68,7 @@ offers choices as clickable options.
 | `/jeeves:review [concern]` | you | Goes over your rules with you, your own firm rules included, for any that hold back the results you want; talks through what you meant and rewrites them once you agree. See below. |
 | `/jeeves:cleanup <days>` | you | Removes history older than that many days (1 or more), keeping every file, after a fresh backup and your confirmation; `/jeeves:cleanup auto <every> [<keep>]` or `off` sets the automatic cleanup. See below. |
 | `/jeeves:encryption [passphrase \| lock]` | you | Goes by the state: turns on encryption with a passphrase (and removes the plain history from GitHub), unlocks this device once with the passphrase (the key then stays in its credential store), or, on an unlocked device, changes the passphrase or locks the device (removes the key). See below. |
-| `/jeeves:autoupdate [on \| off]` | you | Turns background updates on or off on this device (off until you decide; the first session start after install mentions it once, never again). See below. |
+| `/jeeves:autoupdate [on \| off]` | you | Turns background updates on or off on this device (off until you decide; the next session start after install or upgrade mentions it once, never again). See below. |
 | `/jeeves:version` | you | Says which version of Jeeves this session runs, the folder it runs from, and whether that is the marketplace install or a development checkout. `/jeeves` answers a question about the version the same way. |
 | `/jeeves:restore <host>` | you | Copies a device's backed-up memories onto this machine, for the projects that exist here. Replaced files are saved first. |
 

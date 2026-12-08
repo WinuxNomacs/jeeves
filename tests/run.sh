@@ -1148,16 +1148,18 @@ t_development_checkouts_take_a_home_path_and_a_worktree() {
 
 t_jeeves_version_names_the_version_the_folder_and_how_it_is_loaded() {
   local v=$SRC/scripts/jeeves-version ours out c=$CLAUDE_HOME/plugins/cache/jeeves/jeeves/9.9.9
+  # The folder as the command prints it: this OS's form (on Windows C:\..., long names).
+  native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w -l "$1"; else printf '%s\n' "$1"; fi; }
   ours=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$SRC/.claude-plugin/plugin.json")
   out=$("$v")
-  check "it names this version and folder" bash -c 'grep -qx "Jeeves $2" <<< "$1" && grep -qx "folder: $3" <<< "$1"' _ "$out" "$ours" "$(cd "$SRC" && pwd -P)"
+  check "it names this version and folder" bash -c 'grep -qxF "Jeeves $2" <<< "$1" && grep -qxF "folder: $3" <<< "$1"' _ "$out" "$ours" "$(native "$(cd "$SRC" && pwd -P)")"
   check "a folder loaded directly says so" grep -q "^loaded from: a folder loaded directly" <<< "$out"
   mkdir -p "$CLAUDE_HOME/jeeves"; (cd "$SRC" && pwd -P) > "$CLAUDE_HOME/jeeves/dev-checkouts"
   check "a development checkout says so" grep -q "^loaded from: a development checkout" <<< "$("$v")"
   rm "$CLAUDE_HOME/jeeves/dev-checkouts"
   mkdir -p "$c" && cp -R "$SRC/.claude-plugin" "$SRC/scripts" "$SRC/dist" "$c/"
   out=$("$c/scripts/jeeves-version")
-  check "the marketplace install says so, with its folder" bash -c 'grep -qx "loaded from: the marketplace install" <<< "$1" && grep -qx "folder: $2" <<< "$1"' _ "$out" "$(cd "$c" && pwd -P)"
+  check "the marketplace install says so, with its folder" bash -c 'grep -qx "loaded from: the marketplace install" <<< "$1" && grep -qxF "folder: $2" <<< "$1"' _ "$out" "$(native "$(cd "$c" && pwd -P)")"
   printf '{"name": "jeeves"}\n' > "$c/.claude-plugin/plugin.json"
   out=$("$c/scripts/jeeves-version" 2>&1); rc=$?
   check "no version in plugin.json: an error naming the file, exit 1" bash -c '[ $2 = 1 ] && grep -q "cannot read the version from .*plugin.json" <<< "$1"' _ "$out" $rc
