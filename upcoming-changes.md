@@ -3,7 +3,7 @@
 ## Phases (current and upcoming)
 
 - **Up next:** (empty)
-- **The user's, any time:** submit the current release (2.1.0) in the Anthropic portal (below, "Anthropic directory submission")
+- **The user's, any time:** submit the current release (2.2.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
@@ -1444,7 +1444,7 @@ Suite 105 passed (2026-11-19).
 ## Done
 
 - **Version command and a single background-updates offer** (2026-12-08, `feat/version-and-one-offer`):
-  details above. Released in the next release (2.2.0: a new command).
+  details above. Released in 2.2.0.
 - **Pre-release review fixes** (2026-12-07): findings 1-23, details above under "Pre-release review
   2026-12-07".
 - **Commands out of bin/** (2026-12-07, `feat/scripts-dir`): `scripts/` holds the launchers and `launch.sh`;
@@ -1817,7 +1817,9 @@ Suite 105 passed (2026-11-19).
   device ("Version command and a single background-updates offer" above). Independent review: the Windows
   path form in the new test (also found in my own pass, reproduced under Git Bash on the Windows host,
   fixed) and two docs points (fixed); the headless-session limit kept and noted. Suite 203 passed,
-  REHEARSAL OK from `v2.1.1`.
+  REHEARSAL OK from `v2.1.1`; CI on the release branch green (macOS after GitHub had no runner twice);
+  tagged `v2.2.0` on 46f1ddf by Claude (the user's word for this release), the tag's CI green, marketplace
+  pinned (ca2c4a1); a fresh install got 2.2.0, verified, and `jeeves-version` said "the marketplace install".
 - Release 2.1.1 (2026-12-08): the Windows console-window fix ("Bug: console windows on Windows" above).
   Independent review (no bug; one leftover noted there); the window test run on a Windows desktop; suite
   202 passed, REHEARSAL OK from `v2.1.0`; CI on the release branch green; tagged `v2.1.1` on 50e512e by
