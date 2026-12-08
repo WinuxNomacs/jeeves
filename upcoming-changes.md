@@ -227,9 +227,13 @@ runs started with `DETACHED_PROCESS` (no console), so each console program they 
 cygpath) got a visible window of its own. **Fixed** (`fix/windows-no-console-window`, merged 2026-12-08):
 `proc.StartDetached` uses `CREATE_NO_WINDOW`, a console of its own with no window that what it starts
 shares; `TestWhatADetachedProcessStartsOpensNoConsoleWindow` (`internal/proc/window_windows_test.go`)
-starts a console program under a detached process and checks for a visible window (failed on the old code
-on a real Windows desktop; CI's runner has no interactive desktop, so it may not catch a regression there).
-Released in 2.1.1 once tagged; the user confirms on Windows after updating.
+starts a console program under a detached process and checks it gets no console window. It fails with the
+old flag only on a real Windows desktop: on CI's runner the old flag passed it too (checked on throwaway
+branches, 2026-12-08), so after any change to how processes start, run it on a desktop (cross-compile
+`go test -c` for Windows and run it under Git Bash). Independent review: no bug in the change; leftover: a
+user's own `core.sshCommand` that asks for a passphrase now waits unseen until the 30-second deadline
+instead of showing a window (Jeeves's own ssh settings never prompt). Released in 2.1.1 once tagged; the
+user confirms on Windows after updating.
 
 ## Windows checks for 2.1.0 (for the user's live check)
 
