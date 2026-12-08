@@ -1768,6 +1768,8 @@ Suite 105 passed (2026-11-19).
   new no-claude check failing there (its links to tools are copies in Git Bash; fixed in the test, manifest
   signed again, CI green). Tagged `v2.0.2` on 60abc15 by Claude (the user's word for this release), the
   tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
+- Release 2.1.0 (2026-12-07): commands out of `bin/` into `scripts/`, the read-only allow rule, the
+  upgrade smoke test, and the fixes from the pre-release review (findings 1-23).
 - Release 2.0.3 (2026-12-06): the option's default overriding the record (Claude Code 2.1.337; "Bug: the
   option's default overrides the record" above), the review text gaps, the README security model. From the
   release review (an independent reviewer and my pass), `fix/check-uses-record`: `jeeves-check` reads the

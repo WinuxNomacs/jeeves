@@ -2,6 +2,37 @@
 
 A new version reaches installed copies only when `version` in `.claude-plugin/plugin.json` changes.
 
+## 2.1.0 (2026-12-07)
+
+**Jeeves's commands are no longer on every session's PATH.** They moved from the plugin's `bin/` folder to
+`scripts/`, and the skills run each by its full path. A session that is not running a Jeeves skill no longer
+sees `jeeves-*` commands, and claude.ai accepts the plugin. If you added allow rules for `jeeves-*` commands
+in your settings, they no longer match and can go.
+
+Fewer permission prompts:
+- `/jeeves:setup` offers, and `/jeeves:update` offers once per device, an allow rule that lets sessions read
+  the data repo's shared files without asking. It is reading only: an allow rule covers every session, so
+  none is offered for editing. Say no and it is not offered again.
+- `/jeeves:update` and `/jeeves:review` read this device's memories, and commit a project's `CLAUDE.md`,
+  without a prompt each time; `/jeeves:cleanup` no longer asks to run a pipe.
+
+Safer:
+- **A pushed commit that turns encryption off is refused** on every other device, instead of being taken
+  and pushed back as plain text.
+- **A `CLAUDE.md` that is a link to a missing file** is reported, no longer deleted on every device.
+- **A skill folder with its own `.gitignore` or `.git`** no longer stops every snapshot.
+- **Your git settings** (hidden untracked files, signed commits) no longer change what a snapshot commits,
+  and the data repo's key never reaches a signing program.
+- **The secrets check catches more:** OpenAI, Google, Stripe, GitLab and npm tokens, JSON web tokens and
+  passwords in URLs.
+- **A file already encrypted, but for another key,** is encrypted for your data repo, not stored as it was.
+- **Without OpenSSH 8.1,** the session-start check still compares the plugin's files with its signed
+  release; only the signature waits.
+- **Background updates** run with only the Read, Edit and Write tools and never make a hook fail;
+  `/jeeves:review` waits for one to finish, as `/jeeves:update` does. A Jeeves command stopped at its
+  deadline now takes every process it started with it.
+- **A snapshot stopped at the wrong moment** no longer makes your next change look like a conflict.
+
 ## 2.0.3 (2026-12-06)
 
 **Works with Claude Code 2.1.337 and later.**
