@@ -10,8 +10,8 @@
       "source": {
         "source": "github",
         "repo": "WinuxNomacs/jeeves",
-        "ref": "v2.1.0",
-        "sha": "79f4f1fa19c3198be145f639de851203caac77db"
+        "ref": "v2.1.1",
+        "sha": "50e512e5c38c4a91b03d2e733de00e86859fc444"
       },
       "description": "Turns what your sessions and memories teach into CLAUDE.md rules, shared with your agents, commands and skills across devices"
     }
