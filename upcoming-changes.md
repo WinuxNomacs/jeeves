@@ -228,8 +228,8 @@ Untested on Windows, where `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` fil
   (`/jeeves:update` runs with no prompt for a Jeeves command);
 - `Read(/${CLAUDE_SKILL_DIR}/steps.md)` (`/C:\...` once filled in) lets `/jeeves:encryption` read its steps;
 - the hooks run from `scripts/` (the session start shows no hook error);
-- the rules `jeeves-allow status` prints (`//c/...`, Git Bash's form) are the form Claude Code matches:
-  after adding them, `/jeeves:update` reads and edits `home/CLAUDE.md` without asking.
+- the rule `jeeves-allow status` prints (`Read(//c/...)`, Git Bash's form) is the form Claude Code
+  matches: after adding it, `/jeeves:update` reads `home/CLAUDE.md` without asking.
 Where one fails, the fix is Windows-only (a second rule form), in one place.
 
 ## Bug: the option's default overrides the record (found 2026-12-06)
