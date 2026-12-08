@@ -232,8 +232,8 @@ old flag only on a real Windows desktop: on CI's runner the old flag passed it t
 branches, 2026-12-08), so after any change to how processes start, run it on a desktop (cross-compile
 `go test -c` for Windows and run it under Git Bash). Independent review: no bug in the change; leftover: a
 user's own `core.sshCommand` that asks for a passphrase now waits unseen until the 30-second deadline
-instead of showing a window (Jeeves's own ssh settings never prompt). Released in 2.1.1 once tagged; the
-user confirms on Windows after updating.
+instead of showing a window (Jeeves's own ssh settings never prompt). Released in 2.1.1 (2026-12-08).
+**Confirmed** by the user on the Windows host after updating to 2.1.1 (2026-12-08): no console windows.
 
 ## Windows checks for 2.1.0 (for the user's live check)
 
