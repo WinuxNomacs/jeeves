@@ -41,8 +41,7 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    in a few lines, what background updates do, then ask with AskUserQuestion, the current setting's opposite
    first, neither marked recommended (it spends their plan usage, so it is their call): "Turn on" or "Keep
    off" when off; "Keep on" or "Turn off" when on. Then run the command for the answer (`jeeves-auto on`
-   or `jeeves-auto off`; keeping the setting still runs it, which records the answer and ends the
-   session-start reminder).
+   or `jeeves-auto off`; keeping the setting still runs it, which records the answer).
 
    What to tell them, in plain words:
    - Nothing runs on a timer: when Claude ends a reply in a session in use, at most once an hour per session

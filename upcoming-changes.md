@@ -238,7 +238,9 @@ asks for the version with `jeeves-version` instead of handing it to update. Test
 `t_jeeves_version_names_the_version_the_folder_and_how_it_is_loaded`, and the once-only check in
 `t_background_updates_are_off_until_the_user_decides` (seen failing on the old code). Failure modes: the mark
 cannot be written (a read-only `~/.claude/jeeves`): the offer comes again, the hook still exits 0; Claude
-does not relay the one offer: the user learns of `/jeeves:autoupdate` from the README or `/jeeves`.
+does not relay the one offer, or the first session start is one nobody reads (a headless `claude -p`, a
+script): the user learns of `/jeeves:autoupdate` from the README instead (release review, 2026-12-08: kept, the
+user chose once). Devices upgraded from 2.1.1 get the offer once more, since they have no mark yet.
 
 ## Bug: console windows on Windows (the user's report, 2026-12-08)
 
