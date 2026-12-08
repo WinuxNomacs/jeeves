@@ -2,8 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** (empty; the user's live check on Windows for 2.1.0 is still open, below, "Windows checks
-  for 2.1.0")
+- **Up next:** (empty)
 - **The user's, any time:** submit the current release (2.1.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -222,6 +221,13 @@ Dropped after checking: "a rule ending in ` *` does not match the bare command" 
 risk patterns are heuristics; a background run's additions are not line-capped (noted for a later look).
 
 ## Windows checks for 2.1.0 (for the user's live check)
+
+**Passed** (2026-12-08, the user, on native Windows with the desktop app's Claude Code 2.1.335; a real
+install of the published 2.1.0, its own data repo clone at `C:\Users\<user>\jeeves-data`, device
+`<host>-win`): no hook error at session start; setup and `/jeeves:update` ran their Jeeves commands with no
+prompt; `/jeeves:encryption` read its `steps.md` with no prompt; the read rule `jeeves-allow` printed
+(`Read(//c/...)`, Git Bash's form) was added and matched: `/jeeves:update` read `home/CLAUDE.md` with no
+prompt. No Windows-only rule form needed.
 
 Untested on Windows, where `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` fill in as `C:\...` paths:
 - a skill's Bash allow rule `Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-status *)` matches its command
@@ -1784,7 +1790,7 @@ Suite 105 passed (2026-11-19).
   release branch green on three OSes; tagged `v2.1.0` on 79f4f1f by Claude (the user's word for this
   release: "tag and publish when ci is green"), the tag's CI green, marketplace pinned (fcdaafa); a fresh
   scratch install from GitHub got 2.1.0 (no `bin/`, builds executable, verified). The user's Windows live
-  check was not run before the tag (their call); it stays open.
+  check ran after the tag (their call) and passed (below, "Windows checks for 2.1.0").
 - Release 2.0.3 (2026-12-06): the option's default overriding the record (Claude Code 2.1.337; "Bug: the
   option's default overrides the record" above), the review text gaps, the README security model. From the
   release review (an independent reviewer and my pass), `fix/check-uses-record`: `jeeves-check` reads the
