@@ -2,6 +2,15 @@
 
 A new version reaches installed copies only when `version` in `.claude-plugin/plugin.json` changes.
 
+## 2.2.0 (2026-12-08)
+
+- **`/jeeves:version`** says which version of Jeeves your session runs, the folder it runs from, and whether
+  that is the marketplace install or a development checkout. Asking `/jeeves` which version runs gets the
+  same answer, without a review or a sync.
+- **The background-updates reminder comes once.** Until you decided, every session start mentioned
+  `/jeeves:autoupdate`. Now it is mentioned at one session start on each device, after install or this
+  upgrade, and never again. `/jeeves:autoupdate` still turns background updates on or off any time.
+
 ## 2.1.1 (2026-12-08)
 
 - **Windows: no more console windows popping up.** Jeeves's background worker and background updates
