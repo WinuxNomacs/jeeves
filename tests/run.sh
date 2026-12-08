@@ -1146,6 +1146,25 @@ t_development_checkouts_take_a_home_path_and_a_worktree() {
   check "a worktree's .git file is not counted as a file of the release" bash -c '! "$1" | grep -q "not in the release: .git"' _ "$W/plugin/scripts/jeeves-verify"
 }
 
+t_jeeves_version_names_the_version_the_folder_and_how_it_is_loaded() {
+  local v=$SRC/scripts/jeeves-version ours out c=$CLAUDE_HOME/plugins/cache/jeeves/jeeves/9.9.9
+  ours=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$SRC/.claude-plugin/plugin.json")
+  out=$("$v")
+  check "it names this version and folder" bash -c 'grep -qx "Jeeves $2" <<< "$1" && grep -qx "folder: $3" <<< "$1"' _ "$out" "$ours" "$(cd "$SRC" && pwd -P)"
+  check "a folder loaded directly says so" grep -q "^loaded from: a folder loaded directly" <<< "$out"
+  mkdir -p "$CLAUDE_HOME/jeeves"; (cd "$SRC" && pwd -P) > "$CLAUDE_HOME/jeeves/dev-checkouts"
+  check "a development checkout says so" grep -q "^loaded from: a development checkout" <<< "$("$v")"
+  rm "$CLAUDE_HOME/jeeves/dev-checkouts"
+  mkdir -p "$c" && cp -R "$SRC/.claude-plugin" "$SRC/scripts" "$SRC/dist" "$c/"
+  out=$("$c/scripts/jeeves-version")
+  check "the marketplace install says so, with its folder" bash -c 'grep -qx "loaded from: the marketplace install" <<< "$1" && grep -qx "folder: $2" <<< "$1"' _ "$out" "$(cd "$c" && pwd -P)"
+  printf '{"name": "jeeves"}\n' > "$c/.claude-plugin/plugin.json"
+  out=$("$c/scripts/jeeves-version" 2>&1); rc=$?
+  check "no version in plugin.json: an error naming the file, exit 1" bash -c '[ $2 = 1 ] && grep -q "cannot read the version from .*plugin.json" <<< "$1"' _ "$out" $rc
+  "$v" extra >/dev/null 2>&1; rc=$?
+  check "an argument is a usage error (exit 2)" [ $rc = 2 ]
+}
+
 t_the_update_notice_names_the_release_installs_get_once_a_day() {
   local mk=$W/marketplace.json u=$SRC/scripts/jeeves-update-check ours major out
   ours=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$SRC/.claude-plugin/plugin.json"); major=${ours%%.*}
@@ -1785,7 +1804,7 @@ t_plugin_files() {
   done
   check "the Voice section asks for copy blocks and clickable options" bash -c 'grep -q "fenced code block" <<< "$1" && grep -q "AskUserQuestion" <<< "$1"' _ "$voice"
   check "the cleanup confirmation says the commits go permanently" grep -q '"Yes, remove them permanently"' "$SRC/skills/cleanup/SKILL.md"
-  for k in setup restore cleanup encryption review; do
+  for k in setup restore cleanup encryption review version; do
     sk=$SRC/skills/$k/SKILL.md
     check "$k skill is named $k" grep -q "^name: $k\$" "$sk"
     check "only the user starts the $k skill" grep -q '^disable-model-invocation: true$' "$sk"
@@ -2428,6 +2447,8 @@ wait_for() { local i=0; while ! "${@:2}"; do [ $i -ge $(( $1 * 10 )) ] && return
 t_background_updates_are_off_until_the_user_decides() {
   auto_env; rm -f "$CLAUDE_HOME/jeeves/auto.conf"
   check "the session start offers them" grep -q "/jeeves:autoupdate" <<< "$(autobin --session-start)"
+  check "only once on this device: the next session start says nothing" [ -z "$(autobin --session-start)" ]
+  check "status still says undecided" grep -q "not decided" <<< "$(autobin status)"
   stop_input "$TP" "$W/proj" | autobin --hook-stop
   sleep 1
   check "the Stop hook starts nothing while undecided" [ ! -e "$FAKE_LOG.args" ]
@@ -3631,6 +3652,7 @@ run_test "session start runs nothing else when the plugin differs from its signe
 run_test "verify without OpenSSH 8.1 says so and Jeeves carries on" t_verify_without_openssh_8_1_says_so_and_jeeves_carries_on
 run_test "development checkouts take a ~ path, and a worktree's .git file is ignored" t_development_checkouts_take_a_home_path_and_a_worktree
 run_test "the update notice names the release installs get, once a day, and is silent otherwise" t_the_update_notice_names_the_release_installs_get_once_a_day
+run_test "jeeves-version names the version, the folder and how it is loaded" t_jeeves_version_names_the_version_the_folder_and_how_it_is_loaded
 run_test "an incoming skill or agent is held until that version is accepted; CLAUDE.md is installed" t_an_incoming_skill_or_agent_is_held_until_that_version_is_accepted
 run_test "apply --show prints every incoming change with its flags and installs nothing" t_apply_show_prints_every_incoming_change_and_installs_nothing
 run_test "a first sync of skills says so and holds them" t_a_first_sync_of_skills_says_so_and_holds_them

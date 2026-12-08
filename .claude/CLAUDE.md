@@ -56,7 +56,7 @@ code that runs, and the release check would warn at every session start.
   newest tag, which comes before its pin; tests turn it off), `jeeves-auto` (background updates, off by default, per device: the Stop hook starts
   a detached `run` when due; the run gives a headless `claude -p` only a private temp folder, under
   `dontAsk` with no shell, web or MCP tools, then checks its edit, merges, scans and pushes itself; state in
-  `~/.claude/jeeves/auto/`; the plan and its failure list are in `upcoming-changes.md`), `jeeves-verify` (the plugin's files against its signed `MANIFEST`,
+  `~/.claude/jeeves/auto/`; the plan and its failure list are in `upcoming-changes.md`), `jeeves-version` (read-only: the version, the plugin folder and how it is loaded: `internal/about/`), `jeeves-verify` (the plugin's files against its signed `MANIFEST`,
   the release key recorded at setup in `~/.claude/jeeves/allowed_signers`; standalone, sources nothing).
 - `skills/` — `update` (`/jeeves:update`: when the user runs it, a review of the session and of every
   device's unreviewed memories: it decides on its own what to save to the global and project CLAUDE.md,
@@ -69,7 +69,8 @@ code that runs, and the release check would warn at every session start.
   `cleanup` (`/jeeves:cleanup`: history cleanup and its `jeeves.conf` settings), `autoupdate`
   (`/jeeves:autoupdate`: background updates on or off; `update`'s "Auto mode" section is what the background
   session follows), `encryption` (`/jeeves:encryption`: by the state, turn
-  on, unlock, change the passphrase, lock). Every skill but `update` is one only the user starts
+  on, unlock, change the passphrase, lock), `version` (`/jeeves:version`: `jeeves-version`'s three lines; `/jeeves`
+  answers a version question the same way). Every skill but `update` is one only the user starts
   (`disable-model-invocation`), and the Skill tool refuses to start such a skill from another: `encryption`'s
   and `restore`'s steps are in a `steps.md` beside them, which they read through `${CLAUDE_SKILL_DIR}` and
   setup through `${CLAUDE_PLUGIN_ROOT}` (filled in in skill text; Read opened files under a `--plugin-dir` plugin without a

@@ -47,7 +47,7 @@ them for you:
 |---|---|---|
 | SessionStart | every session start | `jeeves-snapshot --hook`: once a day, says when a newer Jeeves release is out; pulls the data repo, records what changed in `~/.claude`, backs up this device, commits on `main`; then the automatic history cleanup, if it is turned on and due |
 | PostToolUse (`Write\|Edit`) | right after Claude edits `~/.claude/CLAUDE.md` | `jeeves-snapshot --hook --no-pull`, reported as a system message when something needs attention |
-| SessionStart | every session start | `jeeves-auto --session-start`: what background updates changed or left for you, and until you decide, a one-line reminder of `/jeeves:autoupdate` |
+| SessionStart | every session start | `jeeves-auto --session-start`: what background updates changed or left for you, and, the first session start after install while you have not decided, a one-line mention of `/jeeves:autoupdate` (once per device) |
 | Stop | each time Claude finishes a reply | `jeeves-auto --hook-stop`: only with background updates on, starts one in the background when it is due; otherwise ends at once |
 
 In hook mode the scripts print only when something needs attention (a conflict, newer files to install, a
@@ -68,7 +68,8 @@ offers choices as clickable options.
 | `/jeeves:review [concern]` | you | Goes over your rules with you, your own firm rules included, for any that hold back the results you want; talks through what you meant and rewrites them once you agree. See below. |
 | `/jeeves:cleanup <days>` | you | Removes history older than that many days (1 or more), keeping every file, after a fresh backup and your confirmation; `/jeeves:cleanup auto <every> [<keep>]` or `off` sets the automatic cleanup. See below. |
 | `/jeeves:encryption [passphrase \| lock]` | you | Goes by the state: turns on encryption with a passphrase (and removes the plain history from GitHub), unlocks this device once with the passphrase (the key then stays in its credential store), or, on an unlocked device, changes the passphrase or locks the device (removes the key). See below. |
-| `/jeeves:autoupdate [on \| off]` | you | Turns background updates on or off on this device (off until you decide; the session start reminds you once a session until you answer). See below. |
+| `/jeeves:autoupdate [on \| off]` | you | Turns background updates on or off on this device (off until you decide; the first session start after install mentions it once, never again). See below. |
+| `/jeeves:version` | you | Says which version of Jeeves this session runs, the folder it runs from, and whether that is the marketplace install or a development checkout. `/jeeves` answers a question about the version the same way. |
 | `/jeeves:restore <host>` | you | Copies a device's backed-up memories onto this machine, for the projects that exist here. Replaced files are saved first. |
 
 ### The `update` skill
@@ -264,6 +265,7 @@ bare `jeeves-` name is no longer used and can be removed.
 | `jeeves-apply` | data repo → `~/.claude` | Installs shared files that changed in the data repo since this device last synced, from `main` only (not mid-merge, not with uncommitted files under `home/`). Never overwrites a file a session edited since then. `--force [<path>...]` installs the repo copy (of the named files, whatever their state), saving the disk copy first. A skill, agent or command in a version this device never had is held until `--accept <hash>:<path>` names that version; `--show` prints every incoming change with its diff and risk flags and installs nothing. |
 | `jeeves-restore [<host> [--memories]]` | data repo → `~/.claude` | Copies a device's backup onto this machine, saving replaced files under `.sync-state/overwritten/`. Without a host, prints this machine's host name and the hosts with a backup. |
 | `jeeves-cleanup <days>` | data repo → origin | Folds the history older than `<days>` days into one root commit (same files) and force-pushes `main` with a lease; `--dry-run <days>` only says what it would do; `--all` folds all of it (after encrypting); `--auto` is what the session-start hook runs. |
+| `jeeves-version` | (read-only) | The version in the plugin's `plugin.json`, the plugin folder, and how it is loaded (the marketplace install, a development checkout listed in `dev-checkouts`, or a folder loaded directly). No network. |
 | `jeeves-check` | (read-only) | What setup needs to know: OS, git, the GitHub CLI and sign-in, an SSH key GitHub accepts, how to install the CLI here, the key store, the data repo folder's state. |
 | `jeeves-allow status \| decline` | (read-only, but `decline`) | Whether `settings.json` holds the allow rule for reading the data repo's `home/` (`present`, `missing`, `declined`, `unreadable`) and the rule; `decline` remembers on this device that you said no, so it is not offered again. |
 | `jeeves-encrypt status` / `on` / `unlock` / `lock` / `passphrase` | data repo, key store | Encryption: its state on this device; turn it on; put the key in this device's credential store, or remove it; set a new passphrase. Asks for the passphrase in a dialog (`--terminal` in your own terminal). |
@@ -433,7 +435,8 @@ config, again only on a yes.
   - Project memories: `/jeeves:update` may save new ones, as Claude Code saves memories.
   - `.jeeves-machine-id`: this machine's ID, written once (see "How the data stays whole").
   - `jeeves/`: Jeeves's own state on this device (the data repo's path, the trusted release key, the last
-    verified manifest, the daily check's time, development checkouts), the worker's queue (`queue/`: each
+    verified manifest, the daily check's time, development checkouts, the mark that background updates were
+    offered once, `auto/offered`), the worker's queue (`queue/`: each
     request until it is answered, an answer nobody collected for up to a day, requests it could not run in
     `rejected/`, and `worker.log`), and with background updates the setting (`auto.conf`), the log,
     notices, the queue of items for you and set-aside changes (`auto/`).

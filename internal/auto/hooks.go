@@ -147,8 +147,8 @@ func (s *state) recoverIdle() {
 	}
 }
 
-// sessionStart is the SessionStart hook: leftovers cleaned up, the one-line offer while background updates
-// are undecided, each notice once, and what waits for the user's next /jeeves:update.
+// sessionStart is the SessionStart hook: leftovers cleaned up, the one-line offer once per device while
+// background updates are undecided, each notice once, and what waits for the user's next /jeeves:update.
 func (s *state) sessionStart() int {
 	if os.Getenv("JEEVES_AUTO_CHILD") == "1" {
 		return 0
@@ -157,8 +157,13 @@ func (s *state) sessionStart() int {
 		s.logRun("cleaned", "("+strings.Join(out, " ")+")")
 	}
 	s.recoverIdle()
-	if !exists(s.conf) {
-		fmt.Fprintln(s.stdout, "jeeves: background updates (a /jeeves:update review in a separate headless session, at most once an hour while a session is in use; off by default) are not decided on this device. Tell the user once, in one line, that /jeeves:autoupdate turns them on or keeps them off; either answer ends this reminder.")
+	// Offered once per device (the user's decision, 2026-12-08: no reminder at every session start). The
+	// mark is written first: a device where it cannot be written gets the offer again, never a failing hook.
+	if offered := s.dir + "/offered"; !exists(s.conf) && !exists(offered) {
+		if os.MkdirAll(s.dir, 0o777) == nil {
+			os.WriteFile(offered, nil, 0o666)
+		}
+		fmt.Fprintln(s.stdout, "jeeves: background updates (a /jeeves:update review in a separate headless session, at most once an hour while a session is in use; off by default) are not decided on this device. Tell the user, in one line, that /jeeves:autoupdate turns them on or keeps them off; this is said only once on this device.")
 	}
 	for _, n := range sortedNames(s.dir + "/notices") {
 		p := s.dir + "/notices/" + n

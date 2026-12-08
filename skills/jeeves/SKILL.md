@@ -8,6 +8,7 @@ argument-hint: "[rule or preference, or nothing for a menu]"
 disable-model-invocation: true
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git log *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-version)
 ---
 
 # Jeeves
@@ -24,7 +25,10 @@ The user typed `/jeeves`, the short form of `/jeeves:update`. To hand a request 
 with skill `jeeves:update` and args set to the request, exactly as given, then follow that skill in full.
 The user ran it, so its session review applies.
 
-**With a request above:** hand it off at once; do nothing before.
+**With a request above:** hand it off at once; do nothing before. The one exception: a request that only
+asks which version of Jeeves runs or where it is installed is answered here, without a review or a sync:
+run `jeeves-version` and give its three lines (the folder in its own fenced code block), as
+`/jeeves:version` does.
 
 **Without one:** ask with AskUserQuestion, as Jeeves (a courteous English butler, briefly), "What would you
 like to do?", with these options in this order:
