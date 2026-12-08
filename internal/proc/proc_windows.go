@@ -11,23 +11,25 @@ import (
 )
 
 const (
-	detachedProcess        = 0x00000008
+	createNoWindow         = 0x08000000
 	createNewProcessGroup  = 0x00000200
 	createBreakawayFromJob = 0x01000000
 	createSuspended        = 0x00000004
 )
 
 // StartDetached starts cmd outside the caller's console and, where the caller's job allows it, outside
-// that job, so the end of the hook that started it does not end it.
+// that job, so the end of the hook that started it does not end it. It gets a console of its own with no
+// window (not DETACHED_PROCESS, no console at all): every console program it starts (bash, git, cygpath)
+// shares that hidden console, where under no console each would open a window of its own.
 func StartDetached(cmd *exec.Cmd) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true,
-		CreationFlags: detachedProcess | createNewProcessGroup | createBreakawayFromJob}
+		CreationFlags: createNoWindow | createNewProcessGroup | createBreakawayFromJob}
 	if err := cmd.Start(); err == nil {
 		return nil
 	}
 	c2 := exec.Command(cmd.Path, cmd.Args[1:]...)
 	c2.Env, c2.Dir, c2.Stdin, c2.Stdout, c2.Stderr = cmd.Env, cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr
-	c2.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: detachedProcess | createNewProcessGroup}
+	c2.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow | createNewProcessGroup}
 	*cmd = *c2
 	return cmd.Start()
 }
