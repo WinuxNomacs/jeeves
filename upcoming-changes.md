@@ -2,7 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** (empty)
+- **Up next:** 1. Release 2.1.1: the Windows console-window fix (below, "Bug: console windows on Windows")
 - **The user's, any time:** submit the current release (2.1.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -219,6 +219,17 @@ key from the store when no command loaded it), `fix/verify-hashes` (19), `fix/re
 Dropped after checking: "a rule ending in ` *` does not match the bare command" (probed headless
 2026-12-07: it matches). Design limits kept, already disclosed: incoming `home/CLAUDE.md` is not held;
 risk patterns are heuristics; a background run's additions are not line-capped (noted for a later look).
+
+## Bug: console windows on Windows (the user's report, 2026-12-08)
+
+A console window kept opening when Jeeves commands ran on native Windows. Cause: the worker and background
+runs started with `DETACHED_PROCESS` (no console), so each console program they started (bash, git,
+cygpath) got a visible window of its own. **Fixed** (`fix/windows-no-console-window`, merged 2026-12-08):
+`proc.StartDetached` uses `CREATE_NO_WINDOW`, a console of its own with no window that what it starts
+shares; `TestWhatADetachedProcessStartsOpensNoConsoleWindow` (`internal/proc/window_windows_test.go`)
+starts a console program under a detached process and checks for a visible window (failed on the old code
+on a real Windows desktop; CI's runner has no interactive desktop, so it may not catch a regression there).
+Released in 2.1.1 once tagged; the user confirms on Windows after updating.
 
 ## Windows checks for 2.1.0 (for the user's live check)
 
