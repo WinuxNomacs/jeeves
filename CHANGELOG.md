@@ -2,6 +2,11 @@
 
 A new version reaches installed copies only when `version` in `.claude-plugin/plugin.json` changes.
 
+## 2.1.1 (2026-12-08)
+
+- **Windows: no more console windows popping up.** Jeeves's background worker and background updates
+  opened a visible console window for each command they ran. They now run with no window.
+
 ## 2.1.0 (2026-12-07)
 
 **Jeeves's commands are no longer on every session's PATH.** They moved from the plugin's `bin/` folder to

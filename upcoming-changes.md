@@ -2,7 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Release 2.1.1: the Windows console-window fix (below, "Bug: console windows on Windows")
+- **Up next:** (empty)
 - **The user's, any time:** submit the current release (2.1.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -1789,6 +1789,7 @@ Suite 105 passed (2026-11-19).
   new no-claude check failing there (its links to tools are copies in Git Bash; fixed in the test, manifest
   signed again, CI green). Tagged `v2.0.2` on 60abc15 by Claude (the user's word for this release), the
   tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
+- Release 2.1.1 (2026-12-08): the Windows console-window fix ("Bug: console windows on Windows" above).
 - Release 2.1.0 (2026-12-08): commands out of `bin/` into `scripts/`, the read-only allow rule, the
   upgrade smoke test, and the fixes from the pre-release review (findings 1-23). Checks: syntax,
   `validate --strict` clean, gofmt, vet, `go test`, `build-go.sh --check`, the suite (202 passed, no skips),
