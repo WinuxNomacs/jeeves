@@ -3,7 +3,7 @@
 ## Phases (current and upcoming)
 
 - **Up next:** (empty)
-- **Then:** the user tags 2.4.0, the marketplace pin follows, then the user submits it in the Anthropic
+- **Then:** 2.4.0 is released and pinned (2026-12-09); the user submits it in the Anthropic
   portal (below, "Directory listing readiness": the user's steps)
 - **History:** the early decisions and the phases done before the Go port are in `docs/plan-history.md`
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
