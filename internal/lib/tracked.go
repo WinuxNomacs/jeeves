@@ -331,9 +331,10 @@ func CrossedBudget(before, after int) bool {
 	return before >= 0 && before <= ClaudeMdBudget && after > ClaudeMdBudget
 }
 
-// BudgetNotice is the line said once when the global CLAUDE.md crosses the budget, for Claude to pass on.
+// BudgetNotice is the line said once when the global CLAUDE.md crosses the budget. The edit hook shows it to
+// the user and session start gives it to Claude, so it reads right for either.
 func BudgetNotice(lines int) string {
 	return fmt.Sprintf("the global CLAUDE.md is now %d lines, past the %d Claude Code advises (every session reads all of it, "+
-		"and a long file is followed less well); tell the user once, in a line, that /jeeves:update brings it back "+
+		"and a long file is followed less well): /jeeves:update brings it back "+
 		"(procedures to skills, rules for certain files to rule files)", lines, ClaudeMdBudget)
 }
