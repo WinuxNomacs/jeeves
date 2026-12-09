@@ -30,7 +30,8 @@ revised in place and pruned of what no longer helps, so the file stays short and
 read and maintain it. Every change is reported and can be undone with one revert. Everything lives in a git repo of
 your own (the **data repo**), on Linux, macOS and Windows:
 
-- **Shared** by all your devices and kept in sync: `~/.claude/CLAUDE.md`, `agents/`, `commands/`, `skills/`
+- **Shared** by all your devices and kept in sync: `~/.claude/CLAUDE.md`, `rules/` (rule files Claude Code
+  loads with it, some only for matching files), `agents/`, `commands/`, `skills/`, `output-styles/`
   (not `skills/synced/`, which claude.ai manages, nor the `.trash/` folders where Claude Code puts what it
   removed). Copies under `home/` in the data repo, with their full history. Inside those folders,
   dependency, cache and build folders and the OS's own files (`node_modules/`, `.venv/`, `venv/`,
@@ -432,9 +433,9 @@ config, again only on a yes.
 
 **Files it changes.**
 - Under `~/.claude` (or `CLAUDE_CONFIG_DIR`):
-  - `CLAUDE.md`, `agents/`, `commands/` and `skills/`, when installing shared copies from the data repo; a
-    file deleted from the data repo for every device is deleted here too. New or changed skills, agents and
-    commands from another device are held until you accept them.
+  - `CLAUDE.md`, `rules/`, `agents/`, `commands/`, `skills/` and `output-styles/`, when installing shared
+    copies from the data repo; a file deleted from the data repo for every device is deleted here too. New
+    or changed skills, agents, commands and output styles from another device are held until you accept them.
   - Project memories: `/jeeves:update` may save new ones, as Claude Code saves memories.
   - `.jeeves-machine-id`: this machine's ID, written once (see "How the data stays whole").
   - `jeeves/`: Jeeves's own state on this device (the data repo's path, the trusted release key, the last
@@ -472,7 +473,8 @@ Your rules are loaded by every Claude Code session on every device, so whatever 
 everywhere. Jeeves treats three things as threats:
 - **Planted rules:** text Claude reads (web pages, tool output, a project's CLAUDE.md, memories, shared
   files pushed to your data repo from a stolen token or a compromised device) turning into rules.
-- **Scripts arriving unseen:** a skill, agent or command from another device that runs code once installed.
+- **Scripts arriving unseen:** a skill, agent, command or output style from another device that runs code or
+  changes how Claude answers once installed.
 - **A tampered plugin:** changed files in the installed plugin, or a release you did not get from its author.
 
 What stands in the way:
@@ -482,7 +484,7 @@ What stands in the way:
 - **Risky items are asked.** An item that adds a download, an install or a pipe into a shell, a tool
   permission or a hook, trust in a named source, or that narrows the Security section or a confirmation
   step, is never written on Claude's own judgement: you see it with its source and decide.
-- **Incoming skills, agents and commands are held.** `jeeves-apply` installs a new or changed one only
+- **Incoming skills, agents, commands and output styles are held.** `jeeves-apply` installs a new or changed one only
   after you accept that exact version (`--accept <hash>:<path>`); a later change is held again.
 - **A risk check, both ways.** `jeeves-risk` flags added lines that run a download through a shell, decode
   encoded text, carry a long encoded blob, set a permission or a hook, or tell a model to ignore its
@@ -499,8 +501,8 @@ What stands in the way:
   a rule, touches Security or a rule you set firmly, or adds a flagged line.
 
 Limits, stated plainly:
-- An incoming change to `CLAUDE.md` is installed, not held (by design: rules change often and are reviewed in the report); the
-  update report summarises it and names any flag.
+- An incoming change to `CLAUDE.md` or a rule file (`rules/`) is installed, not held (by design: rules change
+  often and are reviewed in the report); the update report summarises it and names any flag.
 - A session already following planted instructions can pass `--accept` itself; the hold makes sure an
   install is never silent, it is not a sandbox. Deny rules and the session-start check cover more.
 - "Rules come only from you" and "risky items are asked" are instructions the skills give Claude, not code:
@@ -646,7 +648,7 @@ On each device you want it gone from:
      you may want to keep it), and the allow rule it offered for reading the data repo's `home/`
      in `permissions.allow`.
 
-Your `~/.claude` files (CLAUDE.md, agents, commands, skills) stay as they are, and so do the data repo
+Your `~/.claude` files (CLAUDE.md, rules, agents, commands, skills, output styles) stay as they are, and so do the data repo
 folder and its copy on GitHub: delete those yourself if you no longer want the backup or the history.
 
 ## Tests

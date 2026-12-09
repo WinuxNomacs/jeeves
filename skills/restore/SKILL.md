@@ -24,7 +24,7 @@ Host to restore from (or nothing to choose): $ARGUMENTS
 
 Each machine's memories are backed up in the Jeeves data repo under `hosts/<host>/`, laid out as in
 `~/.claude`; the git history holds earlier versions. Settings and keybindings are not kept by Jeeves. The shared files
-(`CLAUDE.md`, `agents/`, `commands/`, `skills/`) are not part of a restore: `/jeeves:update` syncs them.
+(`CLAUDE.md`, `rules/`, `agents/`, `commands/`, `skills/`, `output-styles/`) are not part of a restore: `/jeeves:update` syncs them.
 
 ## Voice
 

@@ -374,7 +374,7 @@ func (u *runner) body(sid, tp, folder string) {
 	out, _ := u.queued("apply", nil, apply.Run)
 	for _, l := range strings.Split(out, "\n") {
 		if strings.HasPrefix(l, "jeeves apply: held ") {
-			u.notice("problem-held", "jeeves: skills, agents or commands from another device wait for the user's OK: run /jeeves:update.")
+			u.notice("problem-held", "jeeves: skills, agents, commands or output styles from another device wait for the user's OK: run /jeeves:update.")
 			break
 		}
 	}

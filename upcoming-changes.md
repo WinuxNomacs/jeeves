@@ -2,8 +2,8 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Sync `~/.claude/rules/` and `output-styles/` · 2. The review reads the whole ruleset · 3. A
-  size budget for CLAUDE.md · 4. The review improves skills (all in "Knowledge review 2026-12-09" below)
+- **Up next:** 1. The review reads the whole ruleset · 2. A size budget for CLAUDE.md · 3. The review improves
+  skills (all in "Knowledge review 2026-12-09" below)
 - **The user's, any time:** submit the current release (2.2.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -257,7 +257,11 @@ Decided with the user (2026-12-09):
    code), `internal/lib/tracked_test.go`.
 2. **Sync `rules/` and `output-styles/`:** `rules/` is shared like CLAUDE.md: incoming changes install
    without asking, flagged in the report. `output-styles/` is held until accepted, like agents. Both go
-   through `jeeves-risk` and `jeeves-scan`.
+   through `jeeves-risk` and `jeeves-scan`. **Built** (`feat/sync-rules-output-styles`): both in
+   `lib.TrackedDirs` (their `.trash/` left out), `output-styles/` in `apply.HeldPath`; messages, skills and
+   README name them. Devices on 2.2.0 or earlier ignore `home/rules/` and `home/output-styles/` (not tracked
+   there: never deleted, only not installed). Test:
+   `t_rule_files_sync_like_claude_md_and_output_styles_are_held` (seen failing on the old code).
 3. **The review reads the whole ruleset:** global CLAUDE.md and `rules/`; for the project, its CLAUDE.md,
    `.claude/rules/`, `CLAUDE.local.md` (read only: personal), subfolder CLAUDE.md files and what they import;
    so a new item revises the rule where it lives instead of repeating or contradicting it.
@@ -1494,6 +1498,8 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Sync `rules/` and `output-styles/`** (2026-12-09, `feat/sync-rules-output-styles`): "Knowledge review
+  2026-12-09" item 2.
 - **Skill folder hygiene** (2026-12-09, `feat/skill-folder-hygiene`): "Knowledge review 2026-12-09" item 1.
 - **Version command and a single background-updates offer** (2026-12-08, `feat/version-and-one-offer`):
   details above. Released in 2.2.0.

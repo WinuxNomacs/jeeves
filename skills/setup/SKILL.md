@@ -31,7 +31,7 @@ message means that path.
 
 Argument (a URL of an existing data repo, or nothing): $ARGUMENTS
 
-Jeeves keeps the user's shared global preferences (`~/.claude/CLAUDE.md`, `agents/`, `commands/`, `skills/`)
+Jeeves keeps the user's shared global preferences (`~/.claude/CLAUDE.md`, `rules/`, `agents/`, `commands/`, `skills/`, `output-styles/`)
 in a private git repo of their own, the **data repo**, under `home/`, and each machine's backup of its
 memories under `hosts/<host>/`. The commands `jeeves-check`,
 `jeeves-github`, `jeeves-status`, `jeeves-restore`, `jeeves-init` and `jeeves-encrypt` are Jeeves's own commands, run by path as below.

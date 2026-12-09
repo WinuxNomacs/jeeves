@@ -1,7 +1,7 @@
 # CLAUDE.md (this repo)
 
 Jeeves (`jeeves`, display name Jeeves) is a Claude Code plugin that versions the user's global Claude Code
-preferences (`~/.claude/CLAUDE.md`, skills, agents, commands, and memories as a per-device backup) in a
+preferences (`~/.claude/CLAUDE.md`, rules, skills, agents, commands, output styles, and memories as a per-device backup) in a
 separate **data repo** (each user's own, a private git repo). This repo is the plugin code only; it holds no
 preferences.
 

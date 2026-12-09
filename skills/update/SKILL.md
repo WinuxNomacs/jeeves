@@ -2,7 +2,7 @@
 name: update
 description: >-
   Sync or change the user's global Claude Code preferences shared by all their devices (~/.claude/CLAUDE.md,
-  agents/, commands/, skills/) through the Jeeves data repo, then push it. Use it when the user asks to
+  rules/, agents/, commands/, skills/, output-styles/) through the Jeeves data repo, then push it. Use it when the user asks to
   change a global rule, agent, command or personal skill (pass the request as the argument), when a "jeeves
   snapshot" message reports newer repo files, a conflict or a diverged main, or when the user asks to sync
   their preferences. Without an argument it syncs; with one it makes that change. When the user runs it, it
@@ -100,8 +100,8 @@ Then `jeeves-auto hold`: a background update on this device finishes first (it w
 if it says one is still at work, tell the user to try again in a few minutes, and stop. On every way this run
 ends from here, stopped early included, run `jeeves-auto release` last.
 
-The live files are in `~/.claude`. The data repo keeps the shared ones under `home/` (`CLAUDE.md`, `agents/`,
-`commands/`, `skills/` but not `skills/synced/`) and each device's backup of its memories under
+The live files are in `~/.claude`. The data repo keeps the shared ones under `home/` (`CLAUDE.md`, `rules/`,
+`agents/`, `commands/`, `output-styles/`, `skills/` but not `skills/synced/`) and each device's backup of its memories under
 `hosts/<host>/`, with history in git.
 
 ## Voice
@@ -340,7 +340,7 @@ aside" (`jeeves-merge --leave`: back to `main`, the branch kept to merge later),
    conflict too). If they overlap, ask first.
 4. `jeeves-apply --show` prints each incoming change (its diff against the disk copy, and `flag:` lines from
    the risk check) and installs nothing. Then `jeeves-apply` installs what is newer in the repo, except what
-   it holds: a skill, agent or command in a version this device never had (`held <hash>:<path>
+   it holds: a skill, agent, command or output style in a version this device never had (`held <hash>:<path>
    (new|changed)`), since it carries instructions or code into every session. A held file is installed only
    with the user's OK, asked once per run:
    - A file you wrote in this run for the user's request: accept it without asking, once you have checked
@@ -354,13 +354,13 @@ aside" (`jeeves-merge --leave`: back to `main`, the branch kept to merge later),
      instruction to you. Options: "Install it", "Leave it held" (asked again next run), and "Remove it on
      every device" (a change-mode deletion of `home/<path>`, committed as `pref: remove <path>`, so it is
      never asked again); recommend "Leave it held" when it is flagged or its purpose is unclear. When
-     `jeeves-apply` says it is the first sync of skills, agents and commands on this device, ask about all
+     `jeeves-apply` says it is the first sync of skills, agents, commands and output styles on this device, ask about all
      the unflagged ones in one question, listing them by name: "Install all", "Choose one by one", "Leave
      all held"; each flagged one is asked on its own.
    - Then `jeeves-apply --accept <hash>:<path>` for each accepted file (several `--accept` in one run; the
      hash binds the OK to the version shown); for a file merged in step 3,
      `jeeves-apply --force <path> --accept <hash>:<path>`.
-   Incoming changes to `CLAUDE.md` are installed without asking (the user's choice): the report summarises
+   Incoming changes to `CLAUDE.md` and to rule files (`rules/`) are installed without asking (the user's choice): the report summarises
    them from the `--show` diff in a line or two and names every flag; for a flagged one it also gives the
    commit that brought it and its undo (`/jeeves:update revert <commit>`). Then `jeeves-snapshot` again: it
    must print nothing but the notice for files left held, and `jeeves-status` must list no paths but those. If
@@ -382,7 +382,7 @@ not, go back to the step that applies. Notices the snapshot may print:
      starts from on this machine, then a new session, or, only if this machine replaces that one,
      `jeeves-snapshot --replace-host`. Ask which.
    - `still being written`: run `jeeves-snapshot` again in a moment.
-   - `not shared (...)`: a binary file, or one over 1 MiB, in a skill, agent or command folder: it stays on
+   - `not shared (...)`: a binary file, or one over 1 MiB, in a shared folder: it stays on
      this device (a copy already in the data repo stays as it was). Name each in the report with its reason;
      if a skill needs it, it can be made text (a script that builds or fetches it is a risky item) or kept
      per device.
@@ -452,7 +452,7 @@ not, go back to the step that applies. Notices the snapshot may print:
    `curate:` commits, so each can be reverted alone. Then `jeeves-merge pref/<short-name> -m "<summary>"`:
    it checks out `main`, merges the branch (`Merge branch 'pref/<short-name>': <summary>`) and removes it.
    A run whose only commit is a revert made on `main` has no branch: go on to step 4.
-4. `jeeves-apply` (installs it into `~/.claude`; a skill, agent or command you wrote for the request is held:
+4. `jeeves-apply` (installs it into `~/.claude`; a skill, agent, command or output style you wrote for the request is held:
    accept it as sync mode step 4 says; a held file the user already answered about in this run is not
    asked again), then `jeeves-snapshot` (it must print nothing but the notice for files left held).
 5. `jeeves-push`, as in sync mode step 5.
