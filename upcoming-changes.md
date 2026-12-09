@@ -2,7 +2,9 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** (empty)
+- **Up next:** 1. Skill folder hygiene · 2. Sync `~/.claude/rules/` and `output-styles/` · 3. The review reads
+  the whole ruleset · 4. A size budget for CLAUDE.md · 5. The review improves skills (all in "Knowledge
+  review 2026-12-09" below)
 - **The user's, any time:** submit the current release (2.2.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -219,6 +221,49 @@ key from the store when no command loaded it), `fix/verify-hashes` (19), `fix/re
 Dropped after checking: "a rule ending in ` *` does not match the bare command" (probed headless
 2026-12-07: it matches). Design limits kept, already disclosed: incoming `home/CLAUDE.md` is not held;
 risk patterns are heuristics; a background run's additions are not line-capped (noted for a later look).
+
+## Knowledge review 2026-12-09 (the user's request: is Jeeves managing everything it should, and nothing it shouldn't)
+
+Checked against Claude Code's docs, read 2026-12-09 (code.claude.com/docs/en/memory, skills,
+claude-directory, best-practices, sub-agents, output-styles):
+- User-level rules: `~/.claude/rules/*.md` load at every session start, like `~/.claude/CLAUDE.md`; a rule with
+  `paths:` frontmatter loads only when Claude touches a matching file. Imports from `~/.claude/CLAUDE.md` into
+  `~/.claude/rules/` need no approval. Output styles: `~/.claude/output-styles/*.md`, chosen by `outputStyle`.
+- CLAUDE.md: keep each file under 200 lines; keep only what Claude cannot work out from the code; move
+  multi-step procedures to skills and rules for certain files to path-scoped rules; remove contradictions
+  (Claude may pick either); emphasis words are no longer needed and can cause over-application.
+- Skills: only name and description are in context at start (the listing capped at 1% of the context, each
+  entry at 1,536 characters); SKILL.md under 500 lines, details in files beside it.
+- Auto memory: the first 200 lines or 25 KB of each project's `MEMORY.md` load at start; per machine.
+
+Found in Jeeves: the global CLAUDE.md here is 251 lines (109 on 2026-11-16) and only ever grows, since the
+review writes into it alone and curation keeps a rule when in doubt; `rules/` and `output-styles/` are not
+synced; the review never improves a skill (a lesson about a misleading skill lands in CLAUDE.md); a skill
+folder is copied whole (`node_modules/`, `.venv/`, binaries included); for a project the review reads only
+the top CLAUDE.md, not `.claude/rules/`, `CLAUDE.local.md`, subfolder CLAUDE.md files or `@` imports; a
+promoted memory stays beside the rule it became. Works as intended: instructions only from the user,
+protected rules, risky items asked, incoming skills, agents and commands held, personal memories kept back.
+
+Decided with the user (2026-12-09):
+1. **Skill folder hygiene** (no decision needed): a snapshot leaves out dependency and build folders in
+   shared folders (`node_modules/`, `.venv/`, `venv/`, `__pycache__/`, `.DS_Store`, and the like) and gives
+   notice of a file over a size limit or a binary file in a skill, agent or command, which is not shared
+   (the risk check cannot read it, and every device would install it). Exact list and limit in the phase plan.
+2. **Sync `rules/` and `output-styles/`:** `rules/` is shared like CLAUDE.md: incoming changes install
+   without asking, flagged in the report. `output-styles/` is held until accepted, like agents. Both go
+   through `jeeves-risk` and `jeeves-scan`.
+3. **The review reads the whole ruleset:** global CLAUDE.md and `rules/`; for the project, its CLAUDE.md,
+   `.claude/rules/`, `CLAUDE.local.md` (read only: personal), subfolder CLAUDE.md files and what they import;
+   so a new item revises the rule where it lives instead of repeating or contradicting it.
+4. **A size budget for CLAUDE.md:** over 200 lines, curation moves text out on its own judgement: multi-step
+   procedures to personal skills, rules for certain files to path-scoped files in `~/.claude/rules/` (for a
+   project, `.claude/rules/`). A protected rule moves word for word. Each move reported and revertible.
+5. **The review improves skills:** it fixes the wording of a personal or project skill used in the session
+   when the session showed a step was wrong. A new skill, and any change to a skill's scripts or allowed
+   tools, is asked, with Jeeves's recommendation; the question offers to accept future recommendations of
+   new skills without asking (a setting, shared in `jeeves.conf`). The setting never covers risky items
+   (Rules: a download, a permission, a hook), which are always asked.
+6. **Memories:** left alone (the user's decision): a promoted memory stays; the review record notes it.
 
 ## Version command and a single background-updates offer (the user's request, 2026-12-08)
 
