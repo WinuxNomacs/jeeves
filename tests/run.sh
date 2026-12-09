@@ -943,6 +943,7 @@ run_test "a hung background child is stopped at the deadline" t_a_hung_backgroun
 run_test "a failed background child backs off and reviews the same text later" t_a_failed_background_child_backs_off_and_reviews_the_same_text_later
 run_test "one background run at a time, and the user's run comes first" t_one_background_run_at_a_time_and_the_users_run_comes_first
 run_test "the Stop hook starts a detached run only when due" t_the_stop_hook_starts_a_detached_run_only_when_due
+run_test "the Stop hook starts no run when the plugin differs from its signed release" t_the_stop_hook_starts_no_run_when_the_plugin_differs_from_its_signed_release
 run_test "the Stop hook refuses odd input" t_the_stop_hook_refuses_odd_input
 run_test "a push that fails keeps the commit for later" t_a_push_that_fails_keeps_the_commit_for_later
 run_test "another device's change meanwhile is merged, or the edit set aside" t_another_devices_change_meanwhile_is_merged_or_the_edit_set_aside

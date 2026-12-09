@@ -385,6 +385,19 @@ t_the_stop_hook_starts_a_detached_run_only_when_due() {
   check "a background child's own Stop hook starts nothing" [ ! -e "$FAKE_LOG.args" ]
 }
 
+t_the_stop_hook_starts_no_run_when_the_plugin_differs_from_its_signed_release() {
+  auto_env
+  plugin_copy; plugin_build
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$W/plugin/scripts/jeeves-verify"; chmod +x "$W/plugin/scripts/jeeves-verify"
+  stop_input "$TP" "$W/proj" | "$W/plugin/scripts/jeeves-auto" --hook-stop; sleep 2
+  check "no run starts" [ ! -e "$FAKE_LOG.args" ]
+  check "the log says why" grep -q "skipped (the installed plugin differs from its signed release)" "$CLAUDE_HOME/jeeves/auto/log"
+  printf '#!/usr/bin/env bash\nexit 3\n' > "$W/plugin/scripts/jeeves-verify"
+  stop_input "$TP" "$W/proj" | "$W/plugin/scripts/jeeves-auto" --hook-stop
+  check "a signature this machine cannot check still lets a run start" wait_for 30 grep -q "learned" "$CLAUDE_HOME/jeeves/auto/log"
+  wait_for 10 bash -c '[ ! -e "$1" ]' _ "$CLAUDE_HOME/jeeves/auto/run.lock"
+}
+
 t_the_stop_hook_refuses_odd_input() {
   auto_env
   mkdir -p "$W/elsewhere"; cp "$TP" "$W/elsewhere/s.jsonl"; cp "$TP" "$CLAUDE_HOME/projects/-proj/s.txt"
