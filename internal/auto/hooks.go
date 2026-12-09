@@ -112,6 +112,12 @@ func (s *state) hookStop(stdin io.Reader) int {
 	if _, n, err := extract(lib.NativePath(tp), offset, "-", s.minNew, true, io.Discard); err != nil || n < s.minNew {
 		return 0
 	}
+	// The plugin must be its signed release, as the session-start snapshot checks: a changed install starts
+	// no run (its notice comes from that snapshot). Checked only when a run is due, so most Stops cost nothing.
+	if !s.pluginVerified() {
+		s.logRun("skipped", "(the installed plugin differs from its signed release)")
+		return 0
+	}
 	// Detached, through the wrapper (so the run's lock PID is one the bash scripts can check): it outlives
 	// this hook and the session; its output goes nowhere.
 	c := lib.Command(s.e.Root()+"/scripts/jeeves-auto", "run", sid, tp, folder)
@@ -125,6 +131,18 @@ func (s *state) hookStop(stdin io.Reader) int {
 		c.Process.Release()
 	}
 	return 0
+}
+
+// pluginVerified runs jeeves-verify as the snapshot hook does: 0 is verified, 3 is a signature this machine
+// cannot check (said at session start, and Jeeves carries on); anything else is a difference.
+func (s *state) pluginVerified() bool {
+	c := lib.Command(lib.NativePath(s.e.Root())+"/scripts/jeeves-verify", "--hook")
+	c.Stdout, c.Stderr = io.Discard, io.Discard
+	switch lib.ExitCode(c.Run()) {
+	case 0, 3:
+		return true
+	}
+	return false
 }
 
 // recoverIdle puts right a step a killed run left half done when no run is at work: otherwise, with
