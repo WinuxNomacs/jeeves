@@ -37,3 +37,25 @@ func TestBinaryAndLargeFilesInASharedFolderAreUnshareableButCLAUDEmdNeverIs(t *t
 		}
 	}
 }
+
+func TestLineCountCountsALastLineWithoutABreakAndCrossingNeedsAKnownStartWithinTheBudget(t *testing.T) {
+	d := t.TempDir()
+	for content, want := range map[string]int{"": 0, "a\n": 1, "a\nb": 2, "a\nb\n": 2} {
+		os.WriteFile(d+"/f", []byte(content), 0o666)
+		if got := LineCount(d + "/f"); got != want {
+			t.Errorf("%q: %d lines, want %d", content, got, want)
+		}
+	}
+	if LineCount(d+"/missing") != -1 {
+		t.Error("a missing file is not -1")
+	}
+	cases := []struct {
+		before, after int
+		want          bool
+	}{{200, 201, true}, {0, 300, true}, {201, 260, false}, {200, 200, false}, {-1, 300, false}, {250, 150, false}}
+	for _, c := range cases {
+		if CrossedBudget(c.before, c.after) != c.want {
+			t.Errorf("CrossedBudget(%d, %d) != %v", c.before, c.after, c.want)
+		}
+	}
+}

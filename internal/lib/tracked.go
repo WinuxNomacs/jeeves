@@ -308,3 +308,32 @@ func Classify(d, r, b string) string {
 	}
 	return "conflict"
 }
+
+// ClaudeMdBudget is the length Claude Code's guidance gives for a CLAUDE.md, in lines.
+const ClaudeMdBudget = 200
+
+// LineCount is the number of lines in a file as an editor numbers them (a last line without a line break
+// counts), or -1 when it cannot be read.
+func LineCount(p string) int {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return -1
+	}
+	n := bytes.Count(b, []byte("\n"))
+	if len(b) > 0 && b[len(b)-1] != '\n' {
+		n++
+	}
+	return n
+}
+
+// CrossedBudget reports whether a CLAUDE.md went from within the budget to past it (before -1: unknown, so no).
+func CrossedBudget(before, after int) bool {
+	return before >= 0 && before <= ClaudeMdBudget && after > ClaudeMdBudget
+}
+
+// BudgetNotice is the line said once when the global CLAUDE.md crosses the budget, for Claude to pass on.
+func BudgetNotice(lines int) string {
+	return fmt.Sprintf("the global CLAUDE.md is now %d lines, past the %d Claude Code advises (every session reads all of it, "+
+		"and a long file is followed less well); tell the user once, in a line, that /jeeves:update brings it back "+
+		"(procedures to skills, rules for certain files to rule files)", lines, ClaudeMdBudget)
+}

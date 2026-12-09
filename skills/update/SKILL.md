@@ -77,6 +77,10 @@ Request: $ARGUMENTS
 No request above means **sync mode**; a request means **change mode** (a sync first, then the change).
 A request that starts with `auto ` followed by a folder holding `brief.md` comes from a background run
 (`jeeves-auto`): follow only "Auto mode" at the end of this file, and nothing else in it.
+A request that only asks why or how Jeeves organizes the user's knowledge (why a long CLAUDE.md is a
+problem, why a procedure became a skill, why to leave it to Jeeves): answer it from "Why things go where
+they go" below, in a few short paragraphs in the Voice, citing the docs pages it names, and stop: no
+review, no sync, no other command (nothing is recorded as explained).
 
 When the user ran this (typed `/jeeves:update` or its short form `/jeeves`, with or without a request), it starts with a **session
 review**: what this session taught, and what memories on any device hold that CLAUDE.md should, is collected,
@@ -181,6 +185,42 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
   `hosts/` (backups, written by snapshots) or `.sync-state/` (written by the scripts), and never copy
   credentials, `~/.claude.json`, history or transcripts into the repo.
 
+## Why things go where they go
+
+The facts every placement, report line and explanation draws on (Claude Code's documentation, read
+2026-12-09: https://code.claude.com/docs/en/memory, https://code.claude.com/docs/en/skills and
+https://code.claude.com/docs/en/best-practices). Say them in plain words; do
+not restate them elsewhere in this file.
+- **CLAUDE.md** (global and project) loads whole into every session. Anthropic advises under 200 lines: a
+  long file costs context in every session and is followed less well, and when two rules contradict,
+  Claude may follow either. It is for what every session needs.
+- **Rule files** (`~/.claude/rules/`, a project's `.claude/rules/`): one without `paths:` loads like
+  CLAUDE.md, so it saves nothing; one with `paths:` loads only when Claude touches a matching file: for
+  rules about certain files.
+- **Skills**: until a skill is used, only its name and description are in context; then its steps load.
+  For a procedure one task needs (a release, a setup): it costs almost nothing the rest of the time, and is
+  followed step by step when it is needed, which a paragraph in CLAUDE.md is not.
+- **Memory**: per machine and per project, loaded only in that project on that device: for what is
+  personal or true only there. A project's CLAUDE.md is committed and may be public.
+- **Notes files and `@` imports**: an imported file loads in full with the file that imports it, so moving
+  text there saves nothing; a notes file nothing imports is not loaded, and is read only when something
+  tells Claude to.
+- **Leaving it to Jeeves**: it reads the whole ruleset before changing anything, never drops or weakens a
+  rule the user set, keeps the files short, and reports every change with a one-line undo.
+
+**Explaining a decision.** In the report, each placement gives its reason in a few words from the facts
+above ("moved the release steps to skill `release`: they load only when releasing"). The first time the
+user sees a kind of decision, explain it in two or three sentences instead. The kinds: `skill` (a procedure
+moved to or written as a skill), `rules` (a rule moved to a rule file with `paths:`), `memory` (an item
+saved as a new memory instead of a rule), `covered` (a request a rule already covers), `default` (an item left out as what a
+model does anyway), `curate` (a rule merged or removed). The kinds already explained are the
+`explained=<kind>` lines in `jeeves.conf`, shared by every device: read them after the sync's first
+snapshot (`jeeves-git show main:jeeves.conf`; none, or a failure, means none). Add a line for each kind
+this run explains at length to `<data repo>/jeeves.conf` and commit it with the run's data repo changes
+(`jeeves-commit -m "conf: explained <kinds>" -- jeeves.conf`): in change mode on the `pref/` branch before
+its merge (step 3), in sync mode before the push (step 5); a run with nothing else for the data repo
+commits it on `main` and pushes it (sync mode step 5).
+
 ## Session review (only when the user ran it)
 
 1. **Collect.** Note the session's project before any `cd`: `git rev-parse --show-toplevel` in the session's
@@ -279,7 +319,7 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    judgement, until it is within 200 or nothing more fits these two moves (only they take text out of what
    loads at start; an unscoped rule file or an import loads all the same):
    - **A procedure only one named task needs** (a release, a setup, a check with its steps) becomes a
-     skill, or is added to the text of an existing skill for that task: global
+     skill (moved text, not a new skill: not asked, unlike step 3's new skills), or is added to the text of an existing skill for that task: global
      `home/skills/<name>/SKILL.md`, project `.claude/skills/<name>/SKILL.md`. Frontmatter `name` and a
      `description` that starts with when to use it (under 1,500 characters); the body is the moved text.
      Prose only: no `allowed-tools`, hooks or scripts (those are risky items: Rules). In its place leave one
@@ -365,6 +405,7 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    `/jeeves:update revert <commit>` (with each `learn:` and `curate:` commit's short hash, which a history
    cleanup changes; the revert then finds the commit by its message); for a project,
    `git revert <commit>` in that project (`-m 1` for its merge commit). Nothing written: say so in one line.
+   Each placement carries its reason, at length the first time for its kind ("Explaining a decision").
 
 ## Find the data repo
 
@@ -415,7 +456,7 @@ aside" (`jeeves-merge --leave`: back to `main`, the branch kept to merge later),
 2. **Diverged `main`:** `jeeves-merge origin -m "<what came in>"`. It settles conflicts under `hosts/` by
    rule (this device's side for `hosts/<this host>/` and the incoming side for any other host, since each
    host's folder is written only by that host; the review record `hosts/.memory-review` keeps each
-   memory's newest line from both sides) and, when files under `home/` conflict, stops (exit 3) and lists
+   memory's newest line from both sides) and, when files under `home/` (or `jeeves.conf`) conflict, stops (exit 3) and lists
    them. Merge each by the rules above (keep both sides' additions; ask before dropping text), writing the
    merged text over the file: it must hold both sides as you merged them and no `<<<<<<<`, `=======` or
    `>>>>>>>` lines; a listed file with no markers at all was not merged (stop and ask). Then
@@ -473,6 +514,9 @@ not, go back to the step that applies. Notices the snapshot may print:
      starts from on this machine, then a new session, or, only if this machine replaces that one,
      `jeeves-snapshot --replace-host`. Ask which.
    - `still being written`: run `jeeves-snapshot` again in a moment.
+   - `the global CLAUDE.md is now <n> lines, past the 200 ...`: this run's size budget (review step 3) deals
+     with it; when the review does not run (you started this skill yourself), tell the user in one line, as
+     the notice asks, unless you already told them this session.
    - `not shared (...)`: a binary file, or one over 1 MiB, in a shared folder: it stays on
      this device (a copy already in the data repo stays as it was). Name each in the report with its reason;
      if a skill needs it, it can be made text (a script that builds or fetches it is a risky item) or kept
@@ -511,6 +555,11 @@ not, go back to the step that applies. Notices the snapshot may print:
    - It repeats, sharpens or conflicts with a rule: revise that rule in place so it carries the user's
      intent; never leave two rules that say the same thing or contradict each other.
    - Otherwise: a new rule, in the section it belongs to.
+   A procedure for one task, or a rule for certain files only, goes where "Why things go where they go"
+   puts it (a skill, a rule file with `paths:`), even when the user named CLAUDE.md: the report says why
+   and gives the undo. If the user then asks for it where they said, put it there, worded as their
+   decision ("(the user's decision, <date>)"), so curation keeps it, and take it out of where you put it
+   (`jeeves-revert` that `pref:` commit), without arguing the point again.
    The user's intent is what must survive; the wording, placement and any merge are yours, chosen so the
    file as a whole works better for the models that read it (true, general, short, actionable, the reason
    where it is not obvious). Do not ask the user to approve the wording: a later run may refine it. Ask only
@@ -521,7 +570,8 @@ not, go back to the step that applies. Notices the snapshot may print:
    the project's CLAUDE.md, written as review step 4 says. One that is personal or true only on this
    machine goes to memory. If anything is to go in `home/`, write it there; this run's first commit starts
    the branch (`jeeves-commit --branch pref/<short-name> ...`), and the later ones go on it. If nothing is
-   (and the session review has nothing for `home/` or `jeeves.conf` either), skip to step 6.
+   (and the session review has nothing for `home/` or `jeeves.conf` either), skip to step 6; `explained=`
+   lines alone are committed on `main` and pushed as sync mode step 5 says, then step 6.
 
    **Any other change** to a shared file: make the requested change in `home/<path>` (committed on the
    `pref/<short-name>` branch, as above). A file goes in `home/` only if it is one of the shared paths above; a change to
@@ -554,7 +604,7 @@ not, go back to the step that applies. Notices the snapshot may print:
 5. `jeeves-push`, as in sync mode step 5.
 6. Report each part in a line or two, quoting the rule as written (the user approves nothing beforehand,
    so the report shows what was decided): revised, added, or already covered (the rule that covers it,
-   and why that is enough). Then the undo, as a copy block: for the global file
+   and why that is enough), each placement with its reason as "Explaining a decision" says. Then the undo, as a copy block: for the global file
    `/jeeves:update revert <hash of the pref: commit>` and that it is pushed; for a project,
    `git revert <commit>` there (not pushed unless its CLAUDE.md allows it); for memory, where it was saved.
    Show the diff only if the user asks.
