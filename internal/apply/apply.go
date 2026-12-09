@@ -187,7 +187,7 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 		return true
 	}
 
-	for _, p := range lib.AllTracked(e.ClaudeHome, r.HomeCopy) {
+	for _, p := range lib.AllTracked(e.ClaudeHome, r.HomeCopy, bases) {
 		d, _ := lib.HashOf(diskOf(p))
 		rh, _ := lib.HashOf(repoOf(p))
 		b := r.BaseOf(p)

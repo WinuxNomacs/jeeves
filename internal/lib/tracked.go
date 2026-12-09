@@ -155,32 +155,69 @@ var gitOwn = map[string]bool{".git": true, ".gitignore": true, ".gitattributes":
 
 // AllTracked is the union of tracked paths on disk and in the repo copy, sorted by byte value and without
 // repeats, as the scripts' `LC_ALL=C sort -u` gives; a path whose copy on either side is unshareable is
-// left out on both, so leaving it out never reads as a deletion (a repo copy stays as it is).
-func AllTracked(claudeHome, homeCopy string) []string {
-	kept, _ := SplitTracked(claudeHome, homeCopy)
+// left out on both, so leaving it out never reads as a deletion (a repo copy stays as it is). One such file
+// this device synced before (an earlier version shared them) is kept when it is gone from one side and the
+// other still holds what was synced (its hash in bases): that is a deletion to carry through, not a new
+// copy, so a skill removed on purpose leaves nothing behind.
+func AllTracked(claudeHome, homeCopy string, bases map[string]string) []string {
+	kept, _ := SplitTracked(claudeHome, homeCopy, bases)
 	return kept
 }
 
-// LeftOut lists the tracked paths AllTracked leaves out, each as "<path> (<why>)".
-func LeftOut(claudeHome, homeCopy string) []string {
-	_, out := SplitTracked(claudeHome, homeCopy)
+// LeftOut lists the files on this device that AllTracked leaves out, each as "<path> (<why>)".
+func LeftOut(claudeHome, homeCopy string, bases map[string]string) []string {
+	_, out := SplitTracked(claudeHome, homeCopy, bases)
 	return out
 }
 
 // SplitTracked gives AllTracked's paths and LeftOut's.
-func SplitTracked(claudeHome, homeCopy string) (kept, left []string) {
+func SplitTracked(claudeHome, homeCopy string, bases map[string]string) (kept, left []string) {
 	for _, p := range allTracked(claudeHome, homeCopy) {
 		why := Unshareable(claudeHome, p)
 		if why == "" {
 			why = Unshareable(homeCopy, p)
 		}
-		if why != "" {
-			left = append(left, p+" ("+why+")")
-		} else {
+		switch {
+		case why == "":
 			kept = append(kept, p)
+		case syncedAndGoneFromOneSide(claudeHome+"/"+p, homeCopy+"/"+p, bases[p]):
+			kept = append(kept, p)
+		default:
+			if _, err := os.Lstat(claudeHome + "/" + p); err == nil {
+				left = append(left, p+" ("+why+")")
+			}
 		}
 	}
 	return kept, left
+}
+
+// syncedAndGoneFromOneSide: one copy is missing and the other's hash is among the recorded ones (bases
+// joins several with line breaks).
+func syncedAndGoneFromOneSide(disk, repo, base string) bool {
+	if base == "" {
+		return false
+	}
+	_, derr := os.Lstat(disk)
+	_, rerr := os.Lstat(repo)
+	other := ""
+	switch {
+	case derr != nil && rerr == nil:
+		other = repo
+	case rerr != nil && derr == nil:
+		other = disk
+	default:
+		return false
+	}
+	h, err := HashOf(other)
+	if err != nil || h == "-" {
+		return false
+	}
+	for _, b := range strings.Split(base, "\n") {
+		if b == h {
+			return true
+		}
+	}
+	return false
 }
 
 func allTracked(claudeHome, homeCopy string) []string {

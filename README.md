@@ -133,7 +133,7 @@ write: such an item is only reported. When Claude starts
 `/jeeves:update` itself with a change, the change must be one you asked for in the session; otherwise it
 only syncs.
 
-**Skills, agents and commands from another device wait for your OK.** They carry instructions or code into
+**Skills, agents, commands and output styles from another device wait for your OK.** They carry instructions or code into
 every session, so a new or changed one arriving through the data repo is held: `/jeeves:update` tells you
 what it does or what changed and where it came from, and installs it only if you say so (left held, it is asked again next time;
 or remove it on every device). A new device asks once for all of them. Incoming `CLAUDE.md` changes are

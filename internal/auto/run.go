@@ -458,7 +458,6 @@ func makeRunFolder(base string) (string, error) {
 	return "", os.ErrExist
 }
 
-// copyMemories copies up to 25 of the memories not yet reviewed into the run folder, with their index.
 // copyRuleFiles copies the .md files under src (regular files only: a link is not followed) to dst, keeping
 // their paths, at most 50 of up to 64 KiB each; it returns how many it copied. A file that cannot be copied
 // is left out: they are context, not something the run changes.
@@ -480,6 +479,7 @@ func copyRuleFiles(src, dst string) int {
 	return n
 }
 
+// copyMemories copies up to 25 of the memories not yet reviewed into the run folder, with their index.
 func (u *runner) copyMemories(run string) {
 	var b bytes.Buffer
 	memories.Run(u.e, []string{"list"}, &b, io.Discard)

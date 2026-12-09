@@ -184,6 +184,18 @@ t_dependency_folders_binaries_and_large_files_in_a_skill_are_not_shared() {
   out=$(snap)
   check "a shared file that turns binary stays in the repo as it was" grep -qx 'echo hi' "$R/home/skills/tool/scripts/run.sh"
   check "and is named, not recorded as a change" bash -c 'grep -q "skills/tool/scripts/run.sh (a binary file)" <<< "$1" && [ -z "$(git -C "$2" status --porcelain)" ]' _ "$out" "$R"
+  # A binary an earlier version shared: deleting its skill on purpose removes it everywhere.
+  mkdir -p "$W/claude/skills/old" "$R/home/skills/old"
+  printf 'IMG\000' > "$W/claude/skills/old/pic.png"; cp "$W/claude/skills/old/pic.png" "$R/home/skills/old/pic.png"
+  echo o > "$W/claude/skills/old/SKILL.md"; cp "$W/claude/skills/old/SKILL.md" "$R/home/skills/old/SKILL.md"
+  git -C "$R" add -A && git -C "$R" commit -qm "shared by 2.2.0"
+  printf '%s\tskills/old/pic.png\n%s\tskills/old/SKILL.md\n' "$(git -C "$R" hash-object --no-filters home/skills/old/pic.png)" "$(git -C "$R" hash-object --no-filters home/skills/old/SKILL.md)" >> "$R/.sync-state/hashes"
+  rm -rf "$W/claude/skills/old"; out=$(snap)
+  check "a binary shared before is deleted with its skill" bash -c '[ ! -e "$1/home/skills/old/pic.png" ] && grep -q "deleted from the shared files.*skills/old/pic.png" <<< "$2" && ! git -C "$1" cat-file -e HEAD:home/skills/old/pic.png 2>/dev/null' _ "$R" "$out"
+  mkdir -p "$R/home/skills/other"; printf 'IMG\000' > "$R/home/skills/other/pic.png"
+  git -C "$R" add -A && git -C "$R" commit -qm "binary from an older device"
+  out=$(snap); apply >/dev/null
+  check "one this device never had is not installed, nor named" bash -c '[ ! -e "$1/skills/other/pic.png" ] && ! grep -q "skills/other" <<< "$2"' _ "$W/claude" "$out"
   check "CLAUDE.md is shared whatever its size" bash -c 'head -c 1048600 /dev/zero | tr "\0" "b" > "$1/CLAUDE.md" && "$2" >/dev/null && [ "$(wc -c < "$3/home/CLAUDE.md")" -gt 1048576 ]' _ "$W/claude" "$SRC/scripts/jeeves-snapshot" "$R"
 }
 

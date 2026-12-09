@@ -37,7 +37,7 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 	}
 
 	bases := r.Bases()
-	for _, p := range lib.AllTracked(e.ClaudeHome, r.HomeCopy) {
+	for _, p := range lib.AllTracked(e.ClaudeHome, r.HomeCopy, r.Bases()) {
 		d := hash(e.ClaudeHome+"/"+p, stderr)
 		rh := hash(r.HomeCopy+"/"+p, stderr)
 		b := bases[p]
