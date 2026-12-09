@@ -137,8 +137,9 @@ itself when you ask to change a global preference, or when a snapshot reports ne
   rules that restate default model behaviour or name tools that no longer exist removed, wording shortened.
   In a project it also checks for drift: each file, folder, script or build target the project's
   `CLAUDE.md` and rule files tell Claude to use or run is looked up in the repo (by looking, never by
-  running anything); one that moved is corrected when a file, script or skill of exactly the same name is
-  found in one place, and Jeeves asks about one that is gone rather than guessing.
+  running anything); a file or folder that moved is corrected when one of exactly the same name is found in
+  one place, while a script or skill that moved, or anything that is gone, is asked about rather than
+  guessed.
   The Security section, rules you set as constraints ("never", "always", "from now on") and what you asked
   for in the session are never removed or weakened; Claude asks only when a change would reverse one of
   them, or when two rules contradict and nothing shows which is right. The global changes are written and
@@ -470,8 +471,9 @@ and no telemetry.
   under [What Jeeves runs, sends and changes](#what-jeeves-runs-sends-and-changes).
 - **How long:** as long as you keep the data repo. `/jeeves:cleanup` folds old history into one commit;
   deleting the repo deletes the copy. On the device, a cleanup keeps the history it removed in
-  `.sync-state/history-before-cleanup.bundle` until the next cleanup, and a restore keeps the files it
-  replaced in `.sync-state/overwritten/` (neither is committed). On GitHub, commits a force-push replaced can stay reachable by their
+  `.sync-state/history-before-cleanup.bundle` until the next cleanup, and a restore, or an install with
+  `jeeves-apply --force`, keeps the files it replaced in `.sync-state/overwritten/` until you delete them
+  (none of these is committed). On GitHub, commits a force-push replaced can stay reachable by their
   hash until GitHub removes them.
 
 ## What Jeeves runs, sends and changes

@@ -1752,6 +1752,12 @@ t_the_plugin_stays_within_the_directorys_file_limits() {
   rm "$W/p/dist/jeeves-test"; touch "$W/p/docs/.DS_Store"
   out=$(bash "$lim" "$W/p"); rc=$?
   check "an OS junk file fails" bash -c '[ $1 = 1 ] && grep -q "^FAIL docs/.DS_Store: an OS junk file" <<< "$2"' _ $rc "$out"
+  # git quotes a name holding a double quote even with core.quotepath=off; Windows allows no such name.
+  case $(uname -s) in MINGW*|MSYS*|CYGWIN*) return ;; esac
+  mkdir -p "$W/g" && git -C "$W/g" init -q && head -c 300000 /dev/zero | tr '\0' a > "$W/g/big\"note.md"
+  git -C "$W/g" add -A
+  out=$(bash "$lim" "$W/g"); rc=$?
+  check "in a git checkout, a file whose name git quotes is checked too" bash -c '[ $1 = 1 ] && grep -q "^FAIL big\"note.md: 300000 bytes" <<< "$2"' _ $rc "$out"
 }
 
 t_plugin_files() {

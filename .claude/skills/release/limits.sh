@@ -16,14 +16,15 @@ max=$((5 * 1024 * 1024)) held=$((256 * 1024))
 
 list() {
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    git -c core.quotepath=off ls-files
+    git ls-files -z
   else
-    find . -path ./.git -prune -o \( -type f -o -type l \) -print | sed 's|^\./||'
+    find . -path ./.git -prune -o \( -type f -o -type l \) -print0
   fi
 }
 
 bad=0 count=0 big=0 bigname=
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
+  f=${f#./}
   [ -n "$f" ] || continue
   count=$((count + 1))
   case "/$f/" in
@@ -42,9 +43,7 @@ while IFS= read -r f; do
          echo "FAIL $f: $n bytes, at or over 256 KiB ($held): held for a reviewer (split it)"; bad=1
        fi ;;
   esac
-done <<EOF
-$(list)
-EOF
+done < <(list)
 
 if [ "$count" -gt 512 ]; then echo "FAIL $count files, over 512: held for a reviewer"; bad=1; fi
 [ "$bad" = 0 ] || exit 1

@@ -324,8 +324,10 @@ commits it on `main` and pushes it (sync mode step 5).
    `make`, `just`, `pyproject.toml` scripts); a project skill a rule names (`.claude/skills/<name>/`). Not
    checked, so never changed: a place a rule says to put new things (a folder that may not exist yet),
    something a rule forbids touching or calls generated, and anything with a variable, a glob or a
-   placeholder (`$X`, `*`, `<name>`), outside the repo or under `~`, matched by `.gitignore`, or a tool
-   installed outside the repo. A checked reference is stale when its target is missing. Its **successor**
+   placeholder (`$X`, `*`, `<name>`), outside the repo or under `~`, named by one of the project's
+   `.gitignore` files (read them), or a tool installed outside the repo. A path in a subfolder's CLAUDE.md
+   or rule file is relative to that file's folder unless the rule says it is from the repo root, and a
+   correction keeps the same base. A checked reference is stale when its target is missing. Its **successor**
    is only an exact match of its name, found by itself and of the same kind: the same file name in one
    other folder (Glob `**/<file name>`; a folder, `**/<folder name>/`), leaving out the CLAUDE.md and rule
    files being checked and dependency or build folders; or a script, target or skill of exactly the same
@@ -407,7 +409,8 @@ commits it on `main` and pushes it (sync mode step 5).
      are right and the allow rules match: `git add -- <file>` (for a new file), then
      `git commit -m "<message>" -- <file>`, one file per commit (so this skill's allow rules match it). On a branch other than the default one, commit there. On the
      default branch, `git switch -c claude-md/<short-name>`, commit (`learn:`, `curate:` and `drift:`
-     separately, all on this one branch: the drift fixes written without asking in one commit per file,
+     separately, all on this one branch, except each size-budget move, which has a branch of its own as
+     review step 3 says: the drift fixes written without asking in one commit per file,
      each fix the user answered in a commit of its own), `git switch -`, `git merge --no-ff claude-md/<short-name> -m "Merge branch
      'claude-md/<short-name>': <summary>"`, and `git branch -d claude-md/<short-name>`. Never push the project unless its own CLAUDE.md allows it. If the project is
      the data repo itself, its CLAUDE.md goes in the same `pref/` branch.
@@ -596,7 +599,9 @@ not, go back to the step that applies. Notices the snapshot may print:
    puts it (a skill, a rule file with `paths:`), even when the user named CLAUDE.md: the report says why
    and gives the undo. If the user then asks for it where they said, put it there, worded as their
    decision ("(the user's decision, <date>)"), so curation keeps it, and take it out of where you put it
-   (`jeeves-revert` that `pref:` commit), without arguing the point again.
+   (`jeeves-revert` that `pref:` commit; for a project file, `git revert` its commit in the project), without
+   arguing the point again. A skill made this way is not asked about, whatever `new_skills` holds: the user
+   asked for what it holds, and the report gives its undo.
    The user's intent is what must survive; the wording, placement and any merge are yours, chosen so the
    file as a whole works better for the models that read it (true, general, short, actionable, the reason
    where it is not obvious). Do not ask the user to approve the wording: a later run may refine it. Ask only
