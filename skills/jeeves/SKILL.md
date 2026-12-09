@@ -23,7 +23,7 @@ Request: $ARGUMENTS
 
 The user typed `/jeeves`, the short form of `/jeeves:update`. To hand a request off, invoke the Skill tool
 with skill `jeeves:update` and args set to the request, exactly as given, then follow that skill in full.
-The user ran it, so its session review applies.
+The user ran it, so its session review applies (unless that skill says otherwise for the request).
 
 **With a request above:** hand it off at once; do nothing before. The one exception: a request that only
 asks which version of Jeeves runs or where it is installed is answered here, without a review or a sync:
@@ -31,7 +31,7 @@ run `jeeves-version` and give its three lines (the folder in its own fenced code
 `/jeeves:version` does.
 
 **Without one:** ask with AskUserQuestion, as Jeeves (a courteous English butler, briefly), "What would you
-like to do?", with these options in this order:
+like to do? (You may also ask me why I keep your knowledge where I do.)", with these options in this order:
 1. "Discuss a rule idea": "Tell me a preference or rule in your own words; I'll fit it to your rules, or show
    you the rule that already covers it."
 2. "Review and sync": "Review this session and the memories, then sync your preferences on every device."

@@ -789,9 +789,13 @@ func (u *runner) commitEdit(run, summary string) string {
 	os.WriteFile(mark, []byte("commit "+h+"\n"), 0o600)
 	defer os.Remove(mark)
 	first := strings.SplitN(summary, "\n", 2)[0]
+	before := lib.LineCount(rules)
 	if lib.CopyFile(merged, rules) == nil && u.git("add", "--", "home/CLAUDE.md") &&
 		u.git("commit", "-q", "-m", "learn: "+first+" (background update on "+u.e.Host+")", "-m", summary, "--", "home/CLAUDE.md") {
 		u.outcome = "learned"
+		if n := lib.LineCount(rules); lib.CrossedBudget(before, n) {
+			u.notice("budget", "jeeves: after a background update, "+lib.BudgetNotice(n)+".")
+		}
 		return u.out("rev-parse", "--short", "HEAD")
 	}
 	u.git("reset", "-q", "--", "home/CLAUDE.md")

@@ -571,6 +571,8 @@ func (s *run) undo() {
 func (s *run) record() int {
 	r, e, o := s.r, s.e, s.o
 	bases := r.Bases()
+	// The global rules' length as committed, to say once when this snapshot takes them past the budget.
+	linesBefore := lib.LineCount(r.HomeCopy + "/CLAUDE.md")
 
 	// A shared folder gone from ~/.claude (moved, deleted, or a link to a drive that is not there) while
 	// this device synced files in it: its files are not recorded as deleted until the user confirms.
@@ -790,6 +792,14 @@ func (s *run) record() int {
 		}
 		if len(deleted) > 0 {
 			s.say("deleted from the shared files, so from every device at its next sync: %s", strings.Join(deleted, " "))
+		}
+		// Said by the device whose commit crosses (the others only receive the file), hook mode included.
+		for _, t := range took {
+			if t.path == "CLAUDE.md" && t.hash != "-" {
+				if n := lib.LineCount(r.HomeCopy + "/CLAUDE.md"); lib.CrossedBudget(linesBefore, n) {
+					s.say("%s", lib.BudgetNotice(n))
+				}
+			}
 		}
 	}
 	// The base is what was copied and committed, never the disk file as it is now (it may have changed since).

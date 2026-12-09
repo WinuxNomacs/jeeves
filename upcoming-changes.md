@@ -2,7 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Jeeves explains how it organizes knowledge (below)
+- **Up next:** (empty)
 - **The user's, any time:** submit the current release (2.3.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -288,6 +288,14 @@ Design (proposed 2026-12-09, the user agreed; decisions below):
   it again; hook mode prints it; the device that only applies it does not); a background run's crossing
   leaves the notice; skill text: a dry run of the report wording and the explainer on sample sessions, and
   that the menu still has four options.
+- **Built** (`feat/explain-knowledge`): `lib.LineCount`, `CrossedBudget`, `BudgetNotice`; the snapshot says it
+  after the commit that takes `CLAUDE.md` from disk across 200 (hook mode too); `jeeves-auto`'s commit leaves
+  a `budget` notice; the update skill's "Why things go where they go" and "Explaining a decision", the
+  explainer as an early exit (`/jeeves` hands the question over as any request), the notice in sync mode's
+  list, change mode's placement and "keep it where I said"; the menu's question line; README "How Jeeves
+  organizes your knowledge". Tests: `t_the_global_claude_md_crossing_200_lines_is_said_once_by_the_device_that_commits_it`,
+  `t_a_background_run_that_takes_the_global_rules_past_200_lines_leaves_a_notice` (both seen failing on the old
+  code), `TestLineCount...` in `internal/lib/tracked_test.go`.
 
 ## Knowledge review 2026-12-09 (the user's request: is Jeeves managing everything it should, and nothing it shouldn't)
 
@@ -1591,6 +1599,7 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Jeeves explains how it organizes knowledge** (2026-12-09, `feat/explain-knowledge`): details above.
 - **The review improves skills** (2026-12-09, `feat/review-improves-skills`): "Knowledge review
   2026-12-09" item 5.
 - **A size budget for CLAUDE.md** (2026-12-09, `feat/claude-md-size-budget`): "Knowledge review

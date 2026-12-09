@@ -146,6 +146,27 @@ It pushes without asking and shows no diff unless you ask for one: every step is
 whenever text could be lost: a passage changed differently on both sides, a rejected push (it never
 force-pushes), or a possible secret found by `jeeves-scan` in what it is about to push.
 
+### How Jeeves organizes your knowledge
+
+Claude Code reads your knowledge from four kinds of place, and each has a cost. Jeeves puts each rule where
+it works best, and tells you why in its report (at length the first time, in a few words after):
+
+| Place | Loaded | Best for |
+|---|---|---|
+| `CLAUDE.md` (global, project) | whole, in every session | what every session needs; kept under 200 lines, as Anthropic advises, since a long file costs context everywhere and is followed less well |
+| Rule file with `paths:` (`~/.claude/rules/`, `.claude/rules/`) | only when Claude touches a matching file | rules for certain files: a language, a folder |
+| Skill | only its name and description, until used | a procedure one task needs: a release, a setup, a check with its steps |
+| Memory | only in its project, on its device | what is personal or true only on one machine |
+
+A notes file or an `@` import saves nothing: an imported file loads in full with the file that imports
+it, and one nothing imports is never read. Leaving it to Jeeves means it reads the whole ruleset before
+changing anything, never drops a rule you set, keeps the files short and reports every change with its
+undo; ask for something to stay where you put it and it does, as your decision. When your global
+`CLAUDE.md` goes past 200 lines by another route (a hand edit, another tool), the device that commits it
+says so once. Ask `/jeeves why do you organize things this way` any time. Sources: Claude Code's
+[memory](https://code.claude.com/docs/en/memory), [skills](https://code.claude.com/docs/en/skills) and
+[best practices](https://code.claude.com/docs/en/best-practices) pages.
+
 ### The `review` skill
 
 `/jeeves:update` never changes the rules you set firmly yourself ("never", "always", your recorded

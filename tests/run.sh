@@ -199,6 +199,25 @@ t_dependency_folders_binaries_and_large_files_in_a_skill_are_not_shared() {
   check "CLAUDE.md is shared whatever its size" bash -c 'head -c 1048600 /dev/zero | tr "\0" "b" > "$1/CLAUDE.md" && "$2" >/dev/null && [ "$(wc -c < "$3/home/CLAUDE.md")" -gt 1048576 ]' _ "$W/claude" "$SRC/scripts/jeeves-snapshot" "$R"
 }
 
+t_the_global_claude_md_crossing_200_lines_is_said_once_by_the_device_that_commits_it() {
+  local c=$W/claude/CLAUDE.md out
+  lines() { : > "$c"; local i=1; while [ $i -le "$1" ]; do echo "- rule $i" >> "$c"; i=$((i + 1)); done; }
+  snap >/dev/null; lines 200; snap >/dev/null
+  lines 201; out=$(snap --hook)
+  check "from 200 to 201 lines it is said, at session start too" grep -q "global CLAUDE.md is now 201 lines, past the 200" <<< "$out"
+  lines 250; snap >/dev/null; lines 260; out=$(snap)
+  check "from 250 to 260 it is not said again" bash -c '! grep -q "past the 200" <<< "$1"' _ "$out"
+  lines 150; out=$(snap)
+  check "going back under says nothing" bash -c '! grep -q "past the 200" <<< "$1"' _ "$out"
+  lines 201; out=$(snap)
+  check "crossing again says it again" grep -q "now 201 lines" <<< "$out"
+  lines 150; snap >/dev/null
+  { i=1; while [ $i -le 230 ]; do echo "- other $i"; i=$((i + 1)); done; } > "$R/home/CLAUDE.md"
+  git -C "$R" commit -qam "from another device"
+  out=$(apply; snap)
+  check "a device that only receives the file does not say it" bash -c '! grep -q "past the 200" <<< "$1" && [ "$(wc -l < "$2")" -eq 230 ]' _ "$out" "$c"
+}
+
 t_memories_backed_up_never_applied() {
   mkdir -p "$W/claude/projects/-home-u-proj/memory" "$W/claude/projects/-home-u-empty/memory"
   echo "fact" > "$W/claude/projects/-home-u-proj/memory/MEMORY.md"
@@ -2557,6 +2576,15 @@ t_a_background_run_learns_pushes_installs_and_tells_the_user_once() {
   check "queue clear removes the item" [ -z "$(ls "$CLAUDE_HOME/jeeves/auto/queue")" ]
 }
 
+t_a_background_run_that_takes_the_global_rules_past_200_lines_leaves_a_notice() {
+  auto_env
+  { cat "$W/claude/CLAUDE.md"; i=$(wc -l < "$W/claude/CLAUDE.md"); while [ "$i" -lt 200 ]; do i=$((i + 1)); echo "- filler $i"; done; } > "$W/claude/CLAUDE.md.t"
+  mv "$W/claude/CLAUDE.md.t" "$W/claude/CLAUDE.md"; snap >/dev/null
+  auto_run
+  check "the run learned a line" grep -q "Run the linter before each commit" "$R/home/CLAUDE.md"
+  check "and the next session start says the rules are past 200 lines" grep -q "after a background update, the global CLAUDE.md is now 201 lines" <<< "$(autobin --session-start)"
+}
+
 t_a_background_run_reads_the_global_and_project_rule_files() {
   auto_env
   mkdir -p "$W/claude/rules/lang" "$W/proj/.claude/rules"
@@ -2967,6 +2995,7 @@ t_a_background_run_on_an_encrypted_data_repo() {
 
 run_test "snapshot does nothing when disk matches the repo" t_nothing_changed
 run_test "dependency folders, binaries and files over 1 MiB in a skill are not shared" t_dependency_folders_binaries_and_large_files_in_a_skill_are_not_shared
+run_test "the global CLAUDE.md crossing 200 lines is said once, by the device that commits it" t_the_global_claude_md_crossing_200_lines_is_said_once_by_the_device_that_commits_it
 run_test "git's own files in a shared folder (.gitignore, .git) are not shared and never stop a snapshot" t_git_own_files_in_a_shared_folder_are_not_shared
 run_test "a link to a file that is not there is reported, never recorded as a deletion" t_a_link_to_a_missing_file_is_not_a_deletion
 run_test "the user's git config (showUntrackedFiles, gpgsign) cannot change what a snapshot commits" t_the_users_git_config_cannot_change_what_a_snapshot_commits
@@ -3812,6 +3841,7 @@ run_test "background updates are off until the user decides" t_background_update
 run_test "a background run learns, pushes, installs and tells the user once" t_a_background_run_learns_pushes_installs_and_tells_the_user_once
 run_test "the background child is confined and gets no session variables" t_the_background_child_is_confined_and_gets_no_session_variables
 run_test "a background run reads the global and project rule files" t_a_background_run_reads_the_global_and_project_rule_files
+run_test "a background run that takes the global rules past 200 lines leaves a notice" t_a_background_run_that_takes_the_global_rules_past_200_lines_leaves_a_notice
 run_test "quoted text cannot pose as the user in the extract" t_quoted_text_cannot_pose_as_the_user_in_the_extract
 run_test "an edit that removes or risks is set aside, not pushed" t_an_edit_that_removes_or_risks_is_set_aside_not_pushed
 run_test "a secret in the edit is never pushed" t_a_secret_in_the_edit_is_never_pushed
