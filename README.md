@@ -32,7 +32,10 @@ your own (the **data repo**), on Linux, macOS and Windows:
 
 - **Shared** by all your devices and kept in sync: `~/.claude/CLAUDE.md`, `agents/`, `commands/`, `skills/`
   (not `skills/synced/`, which claude.ai manages, nor the `.trash/` folders where Claude Code puts what it
-  removed). Copies under `home/` in the data repo, with their full history.
+  removed). Copies under `home/` in the data repo, with their full history. Inside those folders,
+  dependency, cache and build folders and the OS's own files (`node_modules/`, `.venv/`, `venv/`,
+  `__pycache__/`, `.DS_Store` and the like) are not shared, nor is a binary file or one over 1 MiB (the risk
+  check cannot read it, and every device would install it): `/jeeves:update` names each one it leaves out.
 - **Backed up per device**, never synced: each project's memories, under `hosts/<host>/`, which you can
   restore onto a new machine with `/jeeves:restore`. Jeeves keeps knowledge files only: `settings.json` and
   `keybindings.json` are not backed up (copies an older version made stay in the data repo until you

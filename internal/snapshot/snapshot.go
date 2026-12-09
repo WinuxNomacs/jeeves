@@ -832,6 +832,9 @@ func (s *run) record() int {
 	if linked := lib.LinkedDirs(e.ClaudeHome); len(linked) > 0 && !o.hook {
 		s.say("links to folders are not followed, so new files in them are not shared (files already shared still sync): %s", strings.Join(linked, " "))
 	}
+	if left := lib.LeftOut(e.ClaudeHome, r.HomeCopy); len(left) > 0 && !o.hook {
+		s.say("not shared (every device would install it, and the risk check cannot read it): %s", strings.Join(left, "; "))
+	}
 	// Newer skills, agents and commands are held by jeeves-apply until the user accepts them.
 	var newer, waiting []string
 	for _, p := range pending {

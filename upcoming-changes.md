@@ -2,9 +2,8 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Skill folder hygiene · 2. Sync `~/.claude/rules/` and `output-styles/` · 3. The review reads
-  the whole ruleset · 4. A size budget for CLAUDE.md · 5. The review improves skills (all in "Knowledge
-  review 2026-12-09" below)
+- **Up next:** 1. Sync `~/.claude/rules/` and `output-styles/` · 2. The review reads the whole ruleset · 3. A
+  size budget for CLAUDE.md · 4. The review improves skills (all in "Knowledge review 2026-12-09" below)
 - **The user's, any time:** submit the current release (2.2.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -248,7 +247,14 @@ Decided with the user (2026-12-09):
 1. **Skill folder hygiene** (no decision needed): a snapshot leaves out dependency and build folders in
    shared folders (`node_modules/`, `.venv/`, `venv/`, `__pycache__/`, `.DS_Store`, and the like) and gives
    notice of a file over a size limit or a binary file in a skill, agent or command, which is not shared
-   (the risk check cannot read it, and every device would install it). Exact list and limit in the phase plan.
+   (the risk check cannot read it, and every device would install it). **Built** (`feat/skill-folder-hygiene`):
+   `lib.Excluded` leaves out `node_modules/`, `.venv/`, `venv/`, `__pycache__/`, `.mypy_cache/`,
+   `.pytest_cache/`, `.ruff_cache/`, `.tox/`, `.DS_Store`, `Thumbs.db`, `desktop.ini`, `*.pyc`, `*.pyo` by
+   name; `lib.Unshareable` a file with a NUL in its first 8000 bytes or over 1 MiB, under a shared folder only
+   (CLAUDE.md always shared). `AllTracked` drops such a path when either side's copy is unshareable, so it is
+   never taken for a deletion (a repo copy stays). The snapshot names them when run by hand, not in hook mode.
+   Tests: `t_dependency_folders_binaries_and_large_files_in_a_skill_are_not_shared` (seen failing on the old
+   code), `internal/lib/tracked_test.go`.
 2. **Sync `rules/` and `output-styles/`:** `rules/` is shared like CLAUDE.md: incoming changes install
    without asking, flagged in the report. `output-styles/` is held until accepted, like agents. Both go
    through `jeeves-risk` and `jeeves-scan`.
@@ -1488,6 +1494,7 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Skill folder hygiene** (2026-12-09, `feat/skill-folder-hygiene`): "Knowledge review 2026-12-09" item 1.
 - **Version command and a single background-updates offer** (2026-12-08, `feat/version-and-one-offer`):
   details above. Released in 2.2.0.
 - **Pre-release review fixes** (2026-12-07): findings 1-23, details above under "Pre-release review

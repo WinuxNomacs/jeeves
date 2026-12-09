@@ -164,6 +164,29 @@ t_new_dirs_tracked_synced_excluded() {
   check "skills Claude Code removed (skills/.trash) not copied" [ ! -e "$R/home/skills/.trash" ]
 }
 
+t_dependency_folders_binaries_and_large_files_in_a_skill_are_not_shared() {
+  local k=$W/claude/skills/tool out
+  mkdir -p "$k/node_modules/lib" "$k/.venv/bin" "$k/scripts/__pycache__"
+  echo s > "$k/SKILL.md"; echo 'echo hi' > "$k/scripts/run.sh"
+  echo x > "$k/node_modules/lib/index.js"; echo x > "$k/.venv/bin/python"
+  echo x > "$k/scripts/__pycache__/run.cpython-312.pyc"; echo x > "$k/.DS_Store"
+  printf 'PNG\000\001\002' > "$k/logo.png"
+  head -c 1048577 /dev/zero | tr '\0' 'a' > "$k/big.md"
+  out=$(snap)
+  check "the skill's own files are shared" bash -c '[ -f "$1/SKILL.md" ] && [ -f "$1/scripts/run.sh" ]' _ "$R/home/skills/tool"
+  check "dependency, cache and OS folders and files are not" bash -c '[ ! -e "$1/node_modules" ] && [ ! -e "$1/.venv" ] && [ ! -e "$1/scripts/__pycache__" ] && [ ! -e "$1/.DS_Store" ]' _ "$R/home/skills/tool"
+  check "a binary file and one over 1 MiB are not shared" bash -c '[ ! -e "$1/logo.png" ] && [ ! -e "$1/big.md" ]' _ "$R/home/skills/tool"
+  check "the snapshot names them and why" bash -c 'grep -q "not shared.*skills/tool/big.md (larger than 1 MiB)" <<< "$1" && grep -q "skills/tool/logo.png (a binary file)" <<< "$1"' _ "$out"
+  check "the session-start snapshot does not repeat it" bash -c '! grep -q "not shared" <<< "$1"' _ "$("$SRC/scripts/jeeves-snapshot" --hook)"
+  check "status lists none of them" [ -z "$(status | grep -v '^datarepo\|^branch\|^main')" ]
+  # A file already shared that turns binary on one device: left out on both sides, never deleted.
+  printf 'bin\000' > "$k/scripts/run.sh"
+  out=$(snap)
+  check "a shared file that turns binary stays in the repo as it was" grep -qx 'echo hi' "$R/home/skills/tool/scripts/run.sh"
+  check "and is named, not recorded as a change" bash -c 'grep -q "skills/tool/scripts/run.sh (a binary file)" <<< "$1" && [ -z "$(git -C "$2" status --porcelain)" ]' _ "$out" "$R"
+  check "CLAUDE.md is shared whatever its size" bash -c 'head -c 1048600 /dev/zero | tr "\0" "b" > "$1/CLAUDE.md" && "$2" >/dev/null && [ "$(wc -c < "$3/home/CLAUDE.md")" -gt 1048576 ]' _ "$W/claude" "$SRC/scripts/jeeves-snapshot" "$R"
+}
+
 t_memories_backed_up_never_applied() {
   mkdir -p "$W/claude/projects/-home-u-proj/memory" "$W/claude/projects/-home-u-empty/memory"
   echo "fact" > "$W/claude/projects/-home-u-proj/memory/MEMORY.md"
@@ -2893,6 +2916,7 @@ t_a_background_run_on_an_encrypted_data_repo() {
 }
 
 run_test "snapshot does nothing when disk matches the repo" t_nothing_changed
+run_test "dependency folders, binaries and files over 1 MiB in a skill are not shared" t_dependency_folders_binaries_and_large_files_in_a_skill_are_not_shared
 run_test "git's own files in a shared folder (.gitignore, .git) are not shared and never stop a snapshot" t_git_own_files_in_a_shared_folder_are_not_shared
 run_test "a link to a file that is not there is reported, never recorded as a deletion" t_a_link_to_a_missing_file_is_not_a_deletion
 run_test "the user's git config (showUntrackedFiles, gpgsign) cannot change what a snapshot commits" t_the_users_git_config_cannot_change_what_a_snapshot_commits
@@ -3145,13 +3169,13 @@ t_a_rule_that_would_change_a_file_stops_the_record() {
 }
 
 t_a_file_the_users_git_ignores_is_still_recorded() {
-  printf '*.swp\n.DS_Store\n' > "$W/ignore"; git config -f "$W/gitconfig" core.excludesFile "$W/ignore"
+  printf '*.swp\n*.bak\n' > "$W/ignore"; git config -f "$W/gitconfig" core.excludesFile "$W/ignore"
   export GIT_CONFIG_GLOBAL=$W/gitconfig
   snap >/dev/null; n=$(commits)
-  echo "x" > "$W/claude/agents/.DS_Store"; echo "rules v2" > "$W/claude/CLAUDE.md"
+  echo "x" > "$W/claude/agents/notes.bak"; echo "rules v2" > "$W/claude/CLAUDE.md"
   out=$(snap); rc=$?
   check "exit 0" [ $rc = 0 ]
-  check "both committed" bash -c 'git -C "$1" cat-file -e HEAD:home/agents/.DS_Store && git -C "$1" show HEAD:home/CLAUDE.md | grep -q v2' _ "$R"
+  check "both committed" bash -c 'git -C "$1" cat-file -e HEAD:home/agents/notes.bak && git -C "$1" show HEAD:home/CLAUDE.md | grep -q v2' _ "$R"
 }
 
 t_a_review_record_left_uncommitted_does_not_stop_the_snapshot() {

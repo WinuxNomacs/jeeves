@@ -86,7 +86,9 @@ code that runs, and the release check would warn at every session start.
   it a scratch `CLAUDE_HOME` or `JEEVES_HOST` (one test did, and its session-start snapshot committed the
   scratch `CLAUDE.md` into the real data repo); point only `PATH` at a worktree's `scripts/`.
 - Shared files (`home/`, synced) vs per-device memories (`hosts/<host>/`, backup only): the lists are in
-  `internal/lib/tracked.go`. Knowledge files only (the user's decision, 2026-11-20): settings and
+  `internal/lib/tracked.go`, with what is never shared inside a shared folder (dependency and cache folders,
+  OS files: `Excluded`; a binary file or one over 1 MiB: `Unshareable`, left out on both sides so it never
+  reads as a deletion). Knowledge files only (the user's decision, 2026-11-20): settings and
   keybindings are not backed up; copies a version before 2.0 left in `hosts/<host>/` are kept as they are.
 - `scripts/launch.sh` — the launcher every wrapper beside it sources: it finds `dist/jeeves-<os>-<arch>[.exe]`
   and `exec`s it with the command (a signal sent to the caller's PID reaches the program; the lock PID,

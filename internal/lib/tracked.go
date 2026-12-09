@@ -1,9 +1,11 @@
 package lib
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -21,6 +23,13 @@ var (
 	ExcludedPrefixes = []string{"skills/synced/", "skills/.trash/", "agents/.trash/", "commands/.trash/"}
 )
 
+// Dependency, cache and build folders, and the OS's own files, inside a shared folder are never shared:
+// they belong to one machine (installed or built there), can be large, and no session needs them synced.
+var (
+	junkDirs  = map[string]bool{"node_modules": true, ".venv": true, "venv": true, "__pycache__": true, ".mypy_cache": true, ".pytest_cache": true, ".ruff_cache": true, ".tox": true}
+	junkFiles = map[string]bool{".DS_Store": true, "Thumbs.db": true, "desktop.ini": true}
+)
+
 func Excluded(p string) bool {
 	// A copy a killed Jeeves run left half made (its temp file) is never a shared file.
 	if strings.HasSuffix(p, ".sync-tmp") {
@@ -31,7 +40,42 @@ func Excluded(p string) bool {
 			return true
 		}
 	}
-	return false
+	parts := strings.Split(p, "/")
+	for _, d := range parts[:len(parts)-1] {
+		if junkDirs[d] {
+			return true
+		}
+	}
+	name := parts[len(parts)-1]
+	return junkFiles[name] || strings.HasSuffix(name, ".pyc") || strings.HasSuffix(name, ".pyo")
+}
+
+// MaxSharedSize: a file in a shared folder larger than this is not shared.
+const MaxSharedSize = 1 << 20
+
+// Unshareable says why a file in a shared folder is not shared ("" when it is): a binary file (a NUL byte
+// in its first 8000 bytes, git's own test), which the risk check and a held file's diff cannot show, or one
+// over MaxSharedSize. The top-level files (CLAUDE.md) are always shared.
+func Unshareable(root, rel string) string {
+	if !strings.Contains(rel, "/") {
+		return ""
+	}
+	f, err := os.Open(root + "/" + rel)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return ""
+	} else if fi.Size() > MaxSharedSize {
+		return "larger than 1 MiB"
+	}
+	b := make([]byte, 8000)
+	n, _ := io.ReadFull(f, b)
+	if bytes.IndexByte(b[:n], 0) >= 0 {
+		return "a binary file"
+	}
+	return ""
 }
 
 // LinkedDirs lists the shared folders under root, and folders inside them, that are links to a folder:
@@ -110,8 +154,36 @@ func TrackedUnder(root string) []string {
 var gitOwn = map[string]bool{".git": true, ".gitignore": true, ".gitattributes": true, ".gitmodules": true}
 
 // AllTracked is the union of tracked paths on disk and in the repo copy, sorted by byte value and without
-// repeats, as the scripts' `LC_ALL=C sort -u` gives.
+// repeats, as the scripts' `LC_ALL=C sort -u` gives; a path whose copy on either side is unshareable is
+// left out on both, so leaving it out never reads as a deletion (a repo copy stays as it is).
 func AllTracked(claudeHome, homeCopy string) []string {
+	kept, _ := SplitTracked(claudeHome, homeCopy)
+	return kept
+}
+
+// LeftOut lists the tracked paths AllTracked leaves out, each as "<path> (<why>)".
+func LeftOut(claudeHome, homeCopy string) []string {
+	_, out := SplitTracked(claudeHome, homeCopy)
+	return out
+}
+
+// SplitTracked gives AllTracked's paths and LeftOut's.
+func SplitTracked(claudeHome, homeCopy string) (kept, left []string) {
+	for _, p := range allTracked(claudeHome, homeCopy) {
+		why := Unshareable(claudeHome, p)
+		if why == "" {
+			why = Unshareable(homeCopy, p)
+		}
+		if why != "" {
+			left = append(left, p+" ("+why+")")
+		} else {
+			kept = append(kept, p)
+		}
+	}
+	return kept, left
+}
+
+func allTracked(claudeHome, homeCopy string) []string {
 	all := append(TrackedUnder(claudeHome), TrackedUnder(homeCopy)...)
 	sort.Strings(all)
 	out := all[:0]
