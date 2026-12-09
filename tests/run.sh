@@ -2567,7 +2567,9 @@ t_a_background_run_reads_the_global_and_project_rule_files() {
   auto_run
   check "the brief names both rule folders, read only" bash -c 'grep -q "^- global rule files (read only): .*/global-rules/" "$1" && grep -q "^- project rule files (read only): .*/project-rules/ (a copy of " "$1"' _ "$FAKE_LOG.brief"
   check "the child gets copies of the .md rule files, paths kept" bash -c 'grep -qx "global-rules/lang/go.md" "$1" && grep -qx "project-rules/test.md" "$1"' _ "$FAKE_LOG.rules"
-  check "but no other file, none over 64 KiB, and no link" bash -c '! grep -q "notes.txt\|huge.md\|link.md" "$1"' _ "$FAKE_LOG.rules"
+  check "but no other file, and none over 64 KiB" bash -c '! grep -q "notes.txt\|huge.md" "$1"' _ "$FAKE_LOG.rules"
+  # Git Bash without the right to make links copies the file instead: then there is no link to leave out.
+  [ -L "$W/proj/.claude/rules/link.md" ] && check "and no link" bash -c '! grep -q "link.md" "$1"' _ "$FAKE_LOG.rules"
   rm -rf "$W/claude/rules" "$W/proj/.claude/rules" "$R/home/rules"; snap >/dev/null
   echo "more chat UNIQUE-2" > /dev/null; add_turn "and another thing worth a long note to pass the size check"
   auto_run
