@@ -18,9 +18,9 @@ import (
 // for files.
 var (
 	TrackedFiles = []string{"CLAUDE.md"}
-	TrackedDirs  = []string{"agents", "commands", "skills"}
+	TrackedDirs  = []string{"agents", "commands", "output-styles", "rules", "skills"}
 	// Never copied: skills/synced/ is managed by claude.ai; .trash/ holds what Claude Code removed.
-	ExcludedPrefixes = []string{"skills/synced/", "skills/.trash/", "agents/.trash/", "commands/.trash/"}
+	ExcludedPrefixes = []string{"skills/synced/", "skills/.trash/", "agents/.trash/", "commands/.trash/", "output-styles/.trash/", "rules/.trash/"}
 )
 
 // Dependency, cache and build folders, and the OS's own files, inside a shared folder are never shared:

@@ -114,7 +114,7 @@ func (s *run) say(f string, v ...any) { fmt.Fprintf(s.stdout, "jeeves snapshot: 
 //	jeeves snapshot --hook    for the hooks: always exits 0, prints only when something needs attention
 //	jeeves snapshot --no-pull skip contacting the remote
 //	jeeves snapshot --allow-delete <folder>
-//	                          record that agents/, commands/ or skills/ is gone from ~/.claude (a folder that
+//	                          record that a shared folder (agents/, skills/ ...) is gone from ~/.claude (a folder that
 //	                          vanishes whole is otherwise held back: it may be a moved folder or a dead link)
 //	jeeves snapshot --allow-delete memories
 //	                          back up a device with no memories left, emptying its backup in hosts/<host>/
@@ -207,7 +207,7 @@ func (s *run) main(a lib.DataRepoArg) int {
 	// A ~/.claude with none of the shared files, on a device that has synced them: most likely the folder
 	// moved or was emptied, and taking that would delete them on every device. Record nothing and say so.
 	if len(lib.TrackedUnder(e.ClaudeHome)) == 0 && len(lib.TrackedUnder(r.HomeCopy)) > 0 && s.syncedShared() {
-		s.say("skipped, %s holds none of the shared files (CLAUDE.md, agents/, commands/, skills/) that "+
+		s.say("skipped, %s holds none of the shared files (CLAUDE.md, agents/, commands/, output-styles/, rules/, skills/) that "+
 			"this device synced before; recording that would delete them on every device. If that is what you "+
 			"want, remove them from home/ in the data repo with /jeeves:update", lib.ShellPath(e.ClaudeHome))
 		return 1
@@ -835,7 +835,7 @@ func (s *run) record() int {
 	if left := lib.LeftOut(e.ClaudeHome, r.HomeCopy); len(left) > 0 && !o.hook {
 		s.say("not shared (every device would install it, and the risk check cannot read it): %s", strings.Join(left, "; "))
 	}
-	// Newer skills, agents and commands are held by jeeves-apply until the user accepts them.
+	// Newer skills, agents, commands and output styles are held by jeeves-apply until the user accepts them.
 	var newer, waiting []string
 	for _, p := range pending {
 		if fi, err := os.Stat(r.HomeCopy + "/" + p); apply.HeldPath(p) && err == nil && fi.Mode().IsRegular() {
@@ -848,7 +848,7 @@ func (s *run) record() int {
 		s.say("the repo has newer %s; run jeeves-apply to install them, or /jeeves:update", strings.Join(newer, " "))
 	}
 	if len(waiting) > 0 {
-		s.say("new or changed skills, agents or commands in the repo wait for the user's OK before they are installed: "+
+		s.say("new or changed skills, agents, commands or output styles in the repo wait for the user's OK before they are installed: "+
 			"%s; /jeeves:update shows them and asks", strings.Join(waiting, " "))
 	}
 	if len(conflicts) > 0 {

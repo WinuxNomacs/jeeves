@@ -1,7 +1,8 @@
 // Package apply is `jeeves apply`, the Go port of bin/jeeves-apply: the data repo's home/ copies installed
 // into ~/.claude (after a merge or a pull).
 //
-// A new or changed skill, agent or command carries instructions or code into every session, so it is held
+// A new or changed skill, agent, command or output style carries instructions or code into every session
+// (rules/ is installed like CLAUDE.md: the user's choice, 2026-12-09), so it is held
 // until the user has seen it and accepted that version (--accept, with the hash the held line prints); a
 // later change to it is held again. Deletions are not held. Every file installed or held is checked for
 // lines that could make a session run outside code, gain permissions or hooks, or obey text it reads; each
@@ -27,7 +28,8 @@ import (
 // HeldPath: a shared file that carries instructions or code into every session on every device, installed
 // only once the user has accepted that exact version.
 func HeldPath(p string) bool {
-	return strings.HasPrefix(p, "skills/") || strings.HasPrefix(p, "agents/") || strings.HasPrefix(p, "commands/")
+	return strings.HasPrefix(p, "skills/") || strings.HasPrefix(p, "agents/") || strings.HasPrefix(p, "commands/") ||
+		strings.HasPrefix(p, "output-styles/")
 }
 
 type options struct {
@@ -153,7 +155,7 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 	}
 
 	bases := r.Bases()
-	// A first sync of skills, agents and commands on this device: none of them synced here before.
+	// A first sync of skills, agents, commands and output styles on this device: none of them synced here before.
 	first := true
 	for p := range bases {
 		if HeldPath(p) {
@@ -168,7 +170,7 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 	diskOf := func(p string) string { return e.ClaudeHome + "/" + p }
 	repoOf := func(p string) string { return r.HomeCopy + "/" + p }
 	flagsOf := func(p string) []string { return lib.FlagLines(lib.AddedLines(diskOf(p), repoOf(p))) }
-	// hold holds a skill, agent or command in a version never synced on this device, unless the user
+	// hold holds a skill, agent, command or output style in a version never synced on this device, unless the user
 	// accepted it; false when it is not held.
 	hold := func(p, d, rh, b string) bool {
 		if !(rh != "-" && rh != b && HeldPath(p) && !o.acceptedAs(p, rh)) {
@@ -313,7 +315,7 @@ func Run(e lib.Env, args []string, stdout, stderr io.Writer) int {
 	}
 	if len(held) > 0 {
 		if first {
-			say("first sync of skills, agents and commands on this device: each is held until the user accepts it")
+			say("first sync of skills, agents, commands and output styles on this device: each is held until the user accepts it")
 		}
 		for _, h := range held {
 			_, p, _ := strings.Cut(h, ":")
