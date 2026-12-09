@@ -73,7 +73,8 @@ Checklist:
 ## 4. Checks, always
 
 ```bash
-for f in scripts/* tests/run.sh; do bash -n "$f" || echo "FAIL $f"; done
+for f in scripts/* tests/*.sh .claude/skills/release/*.sh; do bash -n "$f" || echo "FAIL $f"; done
+bash .claude/skills/release/limits.sh   # the plugin directory's file limits: under 5 MiB, 256 KiB, 512 files
 claude plugin validate --strict .claude-plugin/plugin.json   # '.' would check only the marketplace
 claude plugin validate .claude-plugin/marketplace.json
 export GOTOOLCHAIN=local
@@ -81,6 +82,10 @@ test -z "$(gofmt -l cmd internal)" && go vet ./... && go test ./...
 bash .claude/skills/release/build-go.sh --check   # dist/ must be a build of this source, byte for byte
 bash tests/run.sh
 ```
+
+`limits.sh` fails on a file the directory would refuse to validate (5 MiB) or hold for a reviewer (256 KiB,
+not an image, a font or a Go build): split a text file that grew (as `tests/` and `docs/plan-history.md` were,
+2026-12-09); a Go build near 5 MiB needs a smaller build before it ships.
 
 `--strict` passes with no warning (2.1.0 moved the commands out of `bin/`, which Claude Code 2.1.337 and later
 warn about: claude.ai refuses a plugin with files there).
