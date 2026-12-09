@@ -94,7 +94,10 @@ itself when you ask to change a global preference, or when a snapshot reports ne
   memory from being reviewed twice, and memories themselves are never changed. It reads the whole ruleset
   first: the global `CLAUDE.md` and `~/.claude/rules/`, and the project's `CLAUDE.md`, `.claude/rules/`,
   subfolder `CLAUDE.md` files, `CLAUDE.local.md` (read only) and what they import, so an item revises the
-  rule where it already lives. It sorts each item into the global
+  rule where it already lives. When a `CLAUDE.md` would end over 200 lines (Claude Code's guidance), it
+  moves text out of it on its own judgement: multi-step procedures become skills, and rules for certain
+  files go to rule files that load only with them (`paths:`); rules you set move word for word, and each
+  move is reported and revertible. It sorts each item into the global
   `CLAUDE.md` (holds in any repo), the project's `CLAUDE.md` (anyone working in that repo needs it; nothing
   private, since it may be public) or memory (personal or this machine only), worded as the rule it would
   become, revising an existing rule where one covers it. Claude decides without asking you about each item:
