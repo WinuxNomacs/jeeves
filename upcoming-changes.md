@@ -2,8 +2,8 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** (empty)
-- **The user's, any time:** submit the current release (2.2.0) in the Anthropic portal (below, "Anthropic directory submission")
+- **Up next:** 1. Jeeves explains how it organizes knowledge (below)
+- **The user's, any time:** submit the current release (2.3.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
@@ -219,6 +219,42 @@ key from the store when no command loaded it), `fix/verify-hashes` (19), `fix/re
 Dropped after checking: "a rule ending in ` *` does not match the bare command" (probed headless
 2026-12-07: it matches). Design limits kept, already disclosed: incoming `home/CLAUDE.md` is not held;
 risk patterns are heuristics; a background run's additions are not line-capped (noted for a later look).
+
+## Jeeves explains how it organizes knowledge (the user's request, 2026-12-09)
+
+Request: Jeeves should help the user understand why a cluttered global CLAUDE.md is not recommended, why a
+procedure belongs in a skill rather than in notes or a project CLAUDE.md, and why it is best left to Jeeves,
+as needed and without lecturing. Builds on the knowledge review phases (2.3.0: the whole ruleset, the size
+budget, skills improved).
+
+Design (proposed 2026-12-09, the user agreed; decisions below):
+1. **Every decision carries its reason, from one source.** A short "Why" section in the update skill holds
+   the facts behind its choices, each from Claude Code's docs (memory, skills, best-practices pages, read
+   2026-12-09): CLAUDE.md loads whole in every session and is followed less well past about 200 lines; a
+   skill costs only its name and description until used; a `paths:` rule file loads only with its files;
+   memory stays on one machine; notes and imports load in full, so they save nothing. Each report line on a
+   placement points to one fact. One place keeps the wording consistent and is updated when the docs change.
+2. **Explain once, then brief.** The first time the user sees each kind of decision (a move to a skill, a
+   path-scoped rule, a memory kept as a memory, an item already covered), the report explains it in two or
+   three sentences; afterwards a few words. The record of which kinds were explained is **shared across
+   devices** (the user's decision): a file in the data repo, written on `main` like the memory review record.
+3. **A request that works against the structure:** the intent is kept, the placement explained (a 25-step
+   procedure asked for the global rules becomes a skill, with why and the undo). If the user insists, it goes
+   where they said and is recorded as their decision, so curation keeps it.
+4. **Clutter that arrives another way: a notice once** (the user's decision). When the global CLAUDE.md is
+   over 200 lines at session start (a hand edit, another tool), one line says so and points to
+   `/jeeves:update`; it comes again only after the file has been back under 200 and crosses again. State:
+   shared with the record in 2 or per device (decide in the phase plan: a crossing seen on one device need
+   not be said again on another).
+5. **A place to ask why:** `/jeeves` menu option "How Jeeves organizes your knowledge" (the four places, what
+   each costs, why Jeeves chooses), and the same text in the README with links to the docs. `/jeeves:review`
+   stays the place to argue for keeping something where it is.
+6. **Leaving it to Jeeves** is argued by what it does, shown in each report: it reads the whole ruleset first,
+   never drops a rule the user set, and reports every change with a one-line undo.
+
+To work out in the phase plan: the record's file and format (and how a history cleanup keeps it), the
+session-start check's cost (it reads one file's line count), the menu's fifth option and the README section,
+tests for the record and the notice, and a dry run of the report wording on sample sessions.
 
 ## Knowledge review 2026-12-09 (the user's request: is Jeeves managing everything it should, and nothing it shouldn't)
 
@@ -1903,7 +1939,10 @@ Suite 105 passed (2026-11-19).
   tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
 - Release 2.3.0 (2026-12-09): the five phases of "Knowledge review 2026-12-09" and its release review fixes.
   Independent review (one data bug: an earlier version's binary could never be deleted; fixed with a test
-  seen failing; text points fixed); suite 206 passed, REHEARSAL OK from `v2.2.0`.
+  seen failing; text points fixed); suite 206 passed, REHEARSAL OK from `v2.2.0`. CI on the release branch
+  failed on Windows once (a test made a link Git Bash could only copy; fixed, manifest signed again), then
+  green; tagged `v2.3.0` on d55d522 by Claude (the user's word for this release), the tag's CI green,
+  marketplace pinned (fc2cc24); a fresh install got 2.3.0 and verified.
 - Release 2.2.0 (2026-12-08): `jeeves-version` and `/jeeves:version`, the background-updates offer once per
   device ("Version command and a single background-updates offer" above). Independent review: the Windows
   path form in the new test (also found in my own pass, reproduced under Git Bash on the Windows host,
