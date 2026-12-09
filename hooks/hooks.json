@@ -3,8 +3,8 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/jeeves-snapshot --hook" },
-          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/jeeves-auto --session-start", "timeout": 30 }
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot\" --hook" },
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto\" --session-start", "timeout": 30 }
         ]
       }
     ],
@@ -12,14 +12,14 @@
       {
         "matcher": "Write|Edit",
         "hooks": [
-          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/jeeves-hook-edit" }
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-hook-edit\"" }
         ]
       }
     ],
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/jeeves-auto --hook-stop", "timeout": 30 }
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-auto\" --hook-stop", "timeout": 30 }
         ]
       }
     ]

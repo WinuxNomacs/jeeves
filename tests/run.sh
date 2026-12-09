@@ -1819,11 +1819,11 @@ t_plugin_files() {
       check "$f is valid JSON" python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$SRC/$f"
     fi
   done
-  check "SessionStart runs jeeves-snapshot --hook" grep -q 'scripts/jeeves-snapshot --hook' "$SRC/hooks/hooks.json"
+  check "SessionStart runs jeeves-snapshot --hook" grep -qF 'scripts/jeeves-snapshot\" --hook' "$SRC/hooks/hooks.json"
   check "PostToolUse matches Write|Edit" grep -q '"matcher": "Write|Edit"' "$SRC/hooks/hooks.json"
   check "PostToolUse runs the edit hook" grep -q 'scripts/jeeves-hook-edit' "$SRC/hooks/hooks.json"
-  check "Stop runs the background-update check" grep -q 'scripts/jeeves-auto --hook-stop' "$SRC/hooks/hooks.json"
-  check "SessionStart shows background-update notices" grep -q 'scripts/jeeves-auto --session-start' "$SRC/hooks/hooks.json"
+  check "Stop runs the background-update check" grep -qF 'scripts/jeeves-auto\" --hook-stop' "$SRC/hooks/hooks.json"
+  check "SessionStart shows background-update notices" grep -qF 'scripts/jeeves-auto\" --session-start' "$SRC/hooks/hooks.json"
   check "only the user starts /jeeves:autoupdate" grep -q '^disable-model-invocation: true' "$SRC/skills/autoupdate/SKILL.md"
   check "the update skill has an auto mode that asks nothing and runs nothing" bash -c 'grep -q "^## Auto mode (a background run)$" "$1" && grep -q "never use AskUserQuestion" "$1" && grep -q "run no command" "$1"' _ "$SRC/skills/update/SKILL.md"
   check "the update skill holds the run lock and releases it on every exit" bash -c 'grep -q "^Then \`jeeves-auto hold\`" "$1" && grep -q "run \`jeeves-auto release\` last" "$1"' _ "$SRC/skills/update/SKILL.md"
@@ -1838,6 +1838,7 @@ t_plugin_files() {
   check "the workflow's push trigger is for tags only" bash -c '[ "$(grep -A1 "^  push:" "$1" | tail -1 | sed "s/^ *//" | cut -d: -f1)" = tags ]' _ "$wf"
   for f in "$SRC"/scripts/jeeves-*; do check "$f is executable" [ -x "$f" ]; done
   check "no bin/ folder: on the PATH of every session, and claude.ai refuses a plugin with one" [ ! -e "$SRC/bin" ]
+  check "every hook command names its program in full from the plugin root, quoted whole (the directory's form)" bash -c '[ "$(grep -c "\"command\":" "$1")" = "$(grep -cF "\"command\": \"\\\"\${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-" "$1")" ]' _ "$SRC/hooks/hooks.json"
   check "every hook runs a command that exists" bash -c 'for c in $(grep -o "/scripts/jeeves-[a-z-]*" "$1/hooks/hooks.json"); do [ -x "$1$c" ] || exit 1; done' _ "$SRC"
   sk=$SRC/skills/update/SKILL.md
   check "update skill exists" [ -f "$sk" ]
