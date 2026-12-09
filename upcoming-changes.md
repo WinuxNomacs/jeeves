@@ -252,9 +252,42 @@ Design (proposed 2026-12-09, the user agreed; decisions below):
 6. **Leaving it to Jeeves** is argued by what it does, shown in each report: it reads the whole ruleset first,
    never drops a rule the user set, and reports every change with a one-line undo.
 
-To work out in the phase plan: the record's file and format (and how a history cleanup keeps it), the
-session-start check's cost (it reads one file's line count), the menu's fifth option and the README section,
-tests for the record and the notice, and a dry run of the report wording on sample sessions.
+**Phase plan (2026-12-09, with the user):**
+- **"Why" section** in the update skill: the facts above, each one line, with the docs page it comes from;
+  the report's placement lines and the explainer below draw on it, nowhere else restates them.
+- **Explained record: `explained=<kind>` lines in `jeeves.conf`** (shared, already read with `jeeves-git show
+  main:jeeves.conf` and committed with `jeeves-commit`; `lib.ConfValue` ignores keys it does not know, so no
+  Go change). Kinds: `skill` (a procedure moved or created as a skill), `rules` (a path-scoped rule file),
+  `memory` (an item kept as a memory, not a rule), `covered` (a request already covered), `default` (left
+  out as what a model does anyway), `curate` (a rule merged or removed). A kind not listed gets the two or
+  three sentences in the report, and its line is added on the run's `pref/` branch (a run with nothing else
+  for the data repo commits only that, on `main`). A history cleanup keeps `jeeves.conf` as it is. Two
+  devices adding lines at once conflict in `jeeves.conf`: the merge keeps both sides' lines, as for any
+  addition.
+- **Notice when the global CLAUDE.md crosses 200 lines: no state.** The snapshot that commits a
+  `home/CLAUDE.md` taken from disk whose committed version had at most 200 lines and the new one more says so
+  once, in hook mode too (it needs attention): the PostToolUse edit hook right after Claude's edit, the
+  session-start snapshot after a hand edit or another tool; a background run's commit that crosses leaves the
+  same line among its notices. Other devices only receive the file, so it comes once per crossing for all of
+  them (the user's "once, shared"); a file already over 200 gets none until it has been back under. Text, for
+  Claude to pass on in a line: the length, that every session reads it whole and Claude Code advises under
+  200, and that `/jeeves:update` moves procedures to skills and file-specific rules to rule files.
+- **The explainer is asked for in words** (the user's choice: the `/jeeves` menu shows at most 4 options):
+  `/jeeves` answers a request that asks why or how Jeeves organizes knowledge directly (like a version
+  question), from the "Why" section: the four places (CLAUDE.md, rule files, skills, memory), what each costs
+  and when Jeeves uses it, and why it is best left to Jeeves (it reads the whole ruleset first, never drops a
+  rule the user set, reports every change with its undo). The menu's question line mentions it. The README
+  gets "How Jeeves organizes your knowledge" with links to the docs pages.
+- **A request that works against the structure** (change mode): the intent kept, the placement explained in
+  the report with its undo; "keep it where I said" afterwards puts it there, recorded as the user's decision.
+- **Failure list (unattended parts):** the line count cannot be read (no committed version, a read error):
+  no notice, the snapshot goes on; `jeeves.conf` missing or unreadable: every kind counts as not explained
+  (a longer report, nothing lost); a background run's notice folder not writable: the notice is lost, the
+  run goes on (as for its other notices).
+- **Tests:** the crossing notice (from 200 to 201 lines says it, 250 to 260 does not, 201 to 150 to 201 says
+  it again; hook mode prints it; the device that only applies it does not); a background run's crossing
+  leaves the notice; skill text: a dry run of the report wording and the explainer on sample sessions, and
+  that the menu still has four options.
 
 ## Knowledge review 2026-12-09 (the user's request: is Jeeves managing everything it should, and nothing it shouldn't)
 
