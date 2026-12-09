@@ -642,6 +642,18 @@ is newer than yours, with the commands above; it says nothing otherwise, on a de
 `JEEVES_UPDATE_CHECK=off` in Claude Code's environment. To stay on a release, leave auto-update off and don't
 run the update commands (set `JEEVES_UPDATE_CHECK=off` to silence the notice too).
 
+**Install from one source only.** If Jeeves is also listed in Anthropic's plugin directory, installing it
+from there as well as from this repo's marketplace gives you two plugins called `jeeves`: every hook runs
+twice and the `/jeeves:` commands are ambiguous. `claude plugin list` shows what is installed. To switch,
+uninstall one before installing the other, keeping the same `data_repo` folder:
+
+```sh
+claude plugin uninstall jeeves@jeeves
+```
+
+Setup carries over: the data repo record, the trusted release key and background update settings are kept
+in `~/.claude/jeeves/`, which an uninstall leaves in place.
+
 **Working on Jeeves:** on a machine where Jeeves is already installed and set up, there is no need to
 uninstall it. Load a clone in its place instead, and the installed release takes over again as soon as you
 stop loading the clone.
@@ -735,6 +747,8 @@ dropping text).
   device pushed first, or you were offline; run `/jeeves:update` again (it fetches and merges).
 - **A command says where Jeeves runs:** there is no build for this system; see the requirements under
   [Install](#install).
+- **Two `jeeves` plugins are installed** (from this repo's marketplace and from Anthropic's directory):
+  keep one; see "Install from one source only" under [Install](#install).
 - **Which version is running, and from where:** `/jeeves:version`.
 
 ## Uninstall

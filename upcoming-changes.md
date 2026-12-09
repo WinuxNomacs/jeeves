@@ -3,7 +3,7 @@
 ## Phases (current and upcoming)
 
 - **Up next:** (empty)
-- **Then:** release 2.4.0 (explain-knowledge, both phases above), then the user submits it in the Anthropic
+- **Then:** release 2.4.0 (explain-knowledge, both phases above, the README's "Install from one source only" note), then the user submits it in the Anthropic
   portal (below, "Directory listing readiness": the user's steps)
 - **History:** the early decisions and the phases done before the Go port are in `docs/plan-history.md`
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
