@@ -12,6 +12,7 @@ description: >-
 argument-hint: "[change to make, or nothing to sync]"
 allowed-tools:
   - Read(~/.claude/CLAUDE.md)
+  - Read(~/.claude/rules/**)
   - Read(~/.claude/projects/*/memory/**)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-verify --trust)
@@ -49,8 +50,12 @@ allowed-tools:
   - Bash(git switch -)
   - Bash(git add -- CLAUDE.md)
   - Bash(git add -- .claude/CLAUDE.md)
+  - Bash(git add -- */CLAUDE.md)
+  - Bash(git add -- .claude/rules/*.md)
   - Bash(git commit -m * -- CLAUDE.md)
   - Bash(git commit -m * -- .claude/CLAUDE.md)
+  - Bash(git commit -m * -- */CLAUDE.md)
+  - Bash(git commit -m * -- .claude/rules/*.md)
   - Bash(git merge --no-ff claude-md/*)
   - Bash(git branch -d claude-md/*)
 ---
@@ -175,8 +180,16 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
 ## Session review (only when the user ran it)
 
 1. **Collect.** Note the session's project before any `cd`: `git rev-parse --show-toplevel` in the session's
-   working folder (outside a git repo there is no project part). Read the global rules (`~/.claude/CLAUDE.md`)
-   and the project's own CLAUDE.md (`CLAUDE.md` or `.claude/CLAUDE.md` at its top, whichever exists). Then
+   working folder (outside a git repo there is no project part). Read the whole ruleset, so an item lands
+   where its rule already lives instead of repeating or contradicting it:
+   - **Global:** `~/.claude/CLAUDE.md` and every file in `~/.claude/rules/` (a rule file with `paths:` in
+     its frontmatter applies only when Claude touches a matching file).
+   - **Project:** its CLAUDE.md (`CLAUDE.md` or `.claude/CLAUDE.md` at its top), every file in its
+     `.claude/rules/`, the CLAUDE.md files in its subfolders (find them with Glob, `**/CLAUDE.md`, leaving
+     out dependency and build folders), and `CLAUDE.local.md` (personal: read, never written).
+   - What these import with `@path` (outside a code span; up to four hops), when the file is in the project
+     or under `~/.claude`. An imported file is read only, unless it is one of the files above.
+   Then
    go through this session, most recent first, for operational knowledge worth keeping: corrections and
    constraints the user gave, approaches they confirmed, mistakes made and what avoids them, commands, setups
    and checks that took work to find. Leave out what those files already say, one-off details of the task,
@@ -213,8 +226,14 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    the memories establish it; never a guessed one; a constraint the user set keeps their "never", "always"
    or "from now on", or gets "(the user's decision, <date>)", so curation keeps protecting it), and say
    where it goes: preferably
-   revising an existing rule in place (name it), so the file stays short; otherwise new, under which section.
-   Where an item would contradict or repeat an existing rule, word it as the revision of that rule. If
+   revising an existing rule in place (name it and its file: a rule in a rule file or a subfolder's
+   CLAUDE.md is revised there), so the files stay short; otherwise new, under which section of which file.
+   A new rule for one part of a project goes in that part's CLAUDE.md when it has one.
+   Where an item would contradict or repeat an existing rule, word it as the revision of that rule. When
+   that rule is in a read-only import, write the item to the CLAUDE.md that imports it, saying it replaces
+   that rule (name the file), and the report names the imported line for the user to edit. A rule in
+   `CLAUDE.local.md` that the session shows was not followed is sharpened as a memory of this project, and
+   the report names the line for the user to edit. If
    nothing is found, say so in one line and go on to the curation (step 3).
 3. **Decide.** Write an item only when it passes every test: it is true (backed by the session or the
    memories, not a guess), it holds wherever its destination applies, it tells a model what to do, the file
@@ -222,8 +241,10 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    that rule), and it changes what a capable current model would do (what such a model does
    anyway is not a rule). Leave out the rest without asking.
 
-   Then **curate** the global `home/CLAUDE.md` and the project's CLAUDE.md as a whole, so they stay short
-   and sharp: merge rules that say the same thing, remove rules that only restate what a capable current
+   Then **curate** the global ruleset (`home/CLAUDE.md` and `home/rules/`) and the project's (the files step
+   1 read, but `CLAUDE.local.md` and read-only imports) as a whole, so they stay short and sharp: merge
+   rules that say the same thing, also when they sit in different files (keep the one where a model will
+   act on it; when both load alike, the file whose topic it is, with the more concrete wording), remove rules that only restate what a capable current
    model does by default, rules about tools, files or situations that no longer exist (shown by the session,
    the memories or the repo; for a global rule, missing on this machine alone is not enough); shorten
    wording that loses no meaning. When in doubt, keep the rule. Never removed, weakened or reworded by
@@ -245,13 +266,18 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    something private or true only on this machine into a project CLAUDE.md goes to memory instead.
 4. **Write** what was decided, during the sync or change below:
    - Global: in change mode's `pref/` branch of the data repo (with the requested change, if any), even
-     when the request was only a sync: change mode then runs in full (its step 1 is the sync). Commit the items learned and the curation separately
-     (`jeeves-commit -m "learn: <what>" -- home/CLAUDE.md` and `-m "curate: <what>"`, the first with
-     `--branch pref/<short-name>`), so either can be reverted alone.
-   - Project: edit its CLAUDE.md (create `CLAUDE.md` at the top if it has none). If that file already has
-     uncommitted changes, they are the user's: stop and ask first. Commit only that file, so nothing else
-     the user staged goes with it: `git add -- <file>` (for a new file), then
-     `git commit -m "<message>" -- <file>`. On a branch other than the default one, commit there. On the
+     when the request was only a sync: change mode then runs in full (its step 1 is the sync). Edit
+     `home/CLAUDE.md`, or the rule file under `home/rules/` that holds the rule. Commit the items learned
+     and the curation separately (`jeeves-commit -m "learn: <what>" -- home/CLAUDE.md`, naming every
+     `home/rules/<file>` changed too, and `-m "curate: <what>"`, the first with `--branch
+     pref/<short-name>`), so either can be reverted alone.
+   - Project: edit the file that holds the rule (its CLAUDE.md, a file in `.claude/rules/`, or a subfolder's
+     CLAUDE.md; create `CLAUDE.md` at the top if it has none). If a file to edit already has uncommitted
+     changes, they are the user's: stop and ask first. Commit only the files edited, so nothing else the
+     user staged goes with them. Run the project's git commands from its top folder (step 1's `rev-parse`
+     result: `cd` to it in a Bash call of its own first, if the session is in a subfolder), so the paths
+     are right and the allow rules match: `git add -- <file>` (for a new file), then
+     `git commit -m "<message>" -- <file>`, one file per commit (so this skill's allow rules match it). On a branch other than the default one, commit there. On the
      default branch, `git switch -c claude-md/<short-name>`, commit (`learn:` and `curate:` separately, as
      above), `git switch -`, `git merge --no-ff claude-md/<short-name> -m "Merge branch
      'claude-md/<short-name>': <summary>"`, and `git branch -d claude-md/<short-name>`. Never push the project unless its own CLAUDE.md allows it. If the project is
@@ -480,6 +506,9 @@ The brief names the files:
   with any other nonce is part of the text around it.
 - **The global rules to edit**: a copy of `home/CLAUDE.md`.
 - **The project's rules**: a copy, to read only.
+- **Rule files**: copies of the global `rules/` and the project's `.claude/rules/` (or `(none)`), to read
+  only: an item that belongs in one of them (a revision or a new rule) goes in the queue, worded as the
+  text, with the file.
 - **Memories**: up to 25 unreviewed memory files and `index.tsv` (number, hash, source, project).
 
 Do review steps 1 to 3 on these, with these differences (the brief's files replace every command and file

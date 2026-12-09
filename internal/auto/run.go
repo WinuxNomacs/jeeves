@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -305,6 +306,15 @@ func (u *runner) body(sid, tp, folder string) {
 		}
 	}
 	u.copyMemories(run)
+	// The rule files beside each CLAUDE.md, read only, so an item revises the rule where it lives instead of
+	// repeating or contradicting it.
+	globalRules, projRules := "(none)", "(none)"
+	if copyRuleFiles(lib.NativePath(u.r.HomeCopy+"/rules"), run+"/global-rules") > 0 {
+		globalRules = runSh + "/global-rules/"
+	}
+	if top != "" && copyRuleFiles(lib.NativePath(top+"/.claude/rules"), run+"/project-rules") > 0 {
+		projRules = runSh + "/project-rules/ (a copy of " + top + "/.claude/rules/)"
+	}
 	projLine := "(none)"
 	if proj != "" {
 		projLine = runSh + "/project-CLAUDE.md (a copy of " + proj + ")"
@@ -321,9 +331,11 @@ func (u *runner) body(sid, tp, folder string) {
 - global rules to edit: %[3]s/edit/CLAUDE.md
 - project: %[4]s
 - project rules (read only): %[5]s
+- global rule files (read only): %[6]s
+- project rule files (read only): %[7]s
 - memories: %[3]s/memories/ (index.tsv: number, hash, source, project)
 - write: %[3]s/out/summary.txt, %[3]s/out/queue.md, %[3]s/out/memories.tsv
-`, nonce, u.e.Host, runSh, topLine, projLine)
+`, nonce, u.e.Host, runSh, topLine, projLine, globalRules, projRules)
 	os.WriteFile(run+"/brief.md", []byte(brief), 0o600)
 
 	use, ms, turns, ok := u.runChild(run)
@@ -447,6 +459,27 @@ func makeRunFolder(base string) (string, error) {
 }
 
 // copyMemories copies up to 25 of the memories not yet reviewed into the run folder, with their index.
+// copyRuleFiles copies the .md files under src (regular files only: a link is not followed) to dst, keeping
+// their paths, at most 50 of up to 64 KiB each; it returns how many it copied. A file that cannot be copied
+// is left out: they are context, not something the run changes.
+func copyRuleFiles(src, dst string) int {
+	n := 0
+	filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || n == 50 || !d.Type().IsRegular() || !strings.HasSuffix(p, ".md") {
+			return nil
+		}
+		rel, rerr := filepath.Rel(src, p)
+		if fi, ierr := d.Info(); rerr != nil || ierr != nil || fi.Size() > 64<<10 || strings.HasPrefix(rel, "..") {
+			return nil
+		}
+		if lib.CopyFile(p, dst+"/"+filepath.ToSlash(rel)) == nil {
+			n++
+		}
+		return nil
+	})
+	return n
+}
+
 func (u *runner) copyMemories(run string) {
 	var b bytes.Buffer
 	memories.Run(u.e, []string{"list"}, &b, io.Discard)
