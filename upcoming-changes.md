@@ -1901,6 +1901,9 @@ Suite 105 passed (2026-11-19).
   new no-claude check failing there (its links to tools are copies in Git Bash; fixed in the test, manifest
   signed again, CI green). Tagged `v2.0.2` on 60abc15 by Claude (the user's word for this release), the
   tag's CI green on three OSes (macOS rerun: no runner the first time), marketplace pinned.
+- Release 2.3.0 (2026-12-09): the five phases of "Knowledge review 2026-12-09" and its release review fixes.
+  Independent review (one data bug: an earlier version's binary could never be deleted; fixed with a test
+  seen failing; text points fixed); suite 206 passed, REHEARSAL OK from `v2.2.0`.
 - Release 2.2.0 (2026-12-08): `jeeves-version` and `/jeeves:version`, the background-updates offer once per
   device ("Version command and a single background-updates offer" above). Independent review: the Windows
   path form in the new test (also found in my own pass, reproduced under Git Bash on the Windows host,

@@ -2,6 +2,30 @@
 
 A new version reaches installed copies only when `version` in `.claude-plugin/plugin.json` changes.
 
+## 2.3.0 (2026-12-09)
+
+**`/jeeves:update` now works with your whole ruleset, keeps `CLAUDE.md` short, and improves your skills.**
+- It reads every file Claude Code loads as rules before deciding: your global `CLAUDE.md` and
+  `~/.claude/rules/`, and the project's `CLAUDE.md`, `.claude/rules/`, `CLAUDE.md` files in subfolders,
+  `CLAUDE.local.md` (read only) and what they import. A lesson now revises the rule where it already lives.
+- When a `CLAUDE.md` would end over 200 lines (Claude Code's guidance), it moves text out on its own: a
+  procedure only one task needs becomes a skill, and rules for certain files go to a rule file that loads
+  only with them. Rules a model must follow unasked, the Security section and rules you set stay; each move
+  is reported and can be undone.
+- A skill whose step misled the session is fixed where the step is. A new skill for a procedure that took
+  real work is proposed with a recommendation; you can let it create the ones it recommends without
+  asking from then on. Anything with scripts, allowed tools or hooks is always asked.
+
+**More is synced, and less.**
+- `~/.claude/rules/` is now shared like `CLAUDE.md`: a change from another device is installed and named
+  in the report. `~/.claude/output-styles/` is shared too, held until you accept it, like agents. **On
+  upgrading**, rule files and output styles already on a device are shared at its next sync, so move any
+  that belong to one machine only out of those folders first.
+- Dependency, cache and build folders and OS files inside shared folders (`node_modules/`, `.venv/`,
+  `__pycache__/`, `.DS_Store` and the like) are no longer shared, nor is a binary file or one over 1 MiB:
+  `/jeeves:update` names each one. Such a file an earlier version shared is removed everywhere when you
+  delete it.
+
 ## 2.2.0 (2026-12-08)
 
 - **`/jeeves:version`** says which version of Jeeves your session runs, the folder it runs from, and whether
