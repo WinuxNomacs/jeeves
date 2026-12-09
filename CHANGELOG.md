@@ -2,6 +2,29 @@
 
 A new version reaches installed copies only when `version` in `.claude-plugin/plugin.json` changes.
 
+## 2.4.0 (2026-12-09)
+
+**`/jeeves:update` checks a project's `CLAUDE.md` against the repo.**
+- A file, folder, script, build target or project skill that the project's `CLAUDE.md` or rule files tell
+  Claude to use or run is looked up in the repo, never by running anything. A file or folder that moved is
+  corrected when one of exactly the same name is found in one place; a script or skill that moved, or
+  anything that is gone, is asked about. Each fix is its own commit, named in the report with its undo.
+
+**Jeeves says why it puts knowledge where it does.**
+- Every placement in the report carries its reason (`CLAUDE.md`, a rule file, a skill, or a memory), at
+  length the first time you see each kind and in a few words after, on every device.
+- Ask why (`/jeeves why is this a skill?`) and you get a straight answer, with nothing changed.
+- When the global `CLAUDE.md` passes 200 lines, the device that made the change says so once, with how
+  `/jeeves:update` brings it back.
+
+**Safer and ready for Anthropic's plugin directory.**
+- Background updates no longer start when the installed plugin's files differ from its signed release, as
+  the session-start snapshot already did.
+- Hook commands use the form the directory expects. The README gains examples, a privacy section,
+  troubleshooting and support; `SECURITY.md` says how to report a vulnerability privately.
+- Install Jeeves from one source only: a copy from Anthropic's directory beside this repo's would run every
+  hook twice. The README says how to switch.
+
 ## 2.3.0 (2026-12-09)
 
 **`/jeeves:update` now works with your whole ruleset, keeps `CLAUDE.md` short, and improves your skills.**

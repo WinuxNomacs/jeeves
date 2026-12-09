@@ -3,7 +3,7 @@
 ## Phases (current and upcoming)
 
 - **Up next:** (empty)
-- **Then:** release 2.4.0 (explain-knowledge, both phases above, the README's "Install from one source only" note), then the user submits it in the Anthropic
+- **Then:** the user tags 2.4.0, the marketplace pin follows, then the user submits it in the Anthropic
   portal (below, "Directory listing readiness": the user's steps)
 - **History:** the early decisions and the phases done before the Go port are in `docs/plan-history.md`
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
@@ -1739,6 +1739,9 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Release 2.4.0** (2026-12-09, `release/2.4.0`): explain-knowledge, directory listing readiness, the drift
+  check, the auto-verify fix, the one-source README note, and the review fixes (`fix/review-2.4.0`: update
+  skill text, README claims, a budget notice that reads right for the user, `limits.sh` names).
 - **CLAUDE.md drift check** (2026-12-09, `feat/drift-check`): details above; skill text in
   `skills/update/SKILL.md` (step 3 "Drift"), README.
 - **Directory listing readiness** (2026-12-09, `feat/listing-readiness`, with `fix/auto-verify`): details
