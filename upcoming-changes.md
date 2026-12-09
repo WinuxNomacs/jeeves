@@ -2,11 +2,114 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** (empty)
-- **The user's, any time:** submit the current release (2.3.0) in the Anthropic portal (below, "Anthropic directory submission")
+- **Up next:** 1. Directory listing readiness (below) · 2. CLAUDE.md drift check (below)
+- **Then:** release 2.4.0 (explain-knowledge, both phases above), then the user submits it in the Anthropic
+  portal (below, "Directory listing readiness": the user's steps)
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
+
+## Directory listing readiness (the user's request, 2026-12-09: "first ensure we meet the listing requirements")
+
+Checked 2026-12-09 against https://claude.com/docs/plugins/pre-submission-checklist,
+https://claude.com/docs/plugins/submit, https://claude.com/docs/directory/publish.md and the Anthropic Software
+Directory Policy (https://support.claude.com/en/articles/13145358, dated 2026-10-27); Jeeves is not in
+`anthropics/claude-plugins-official`'s marketplace (gh, 552 entries).
+
+Met: both manifests validate (`--strict`); MIT licence; README; 137 files (limit 512); no links, submodules or
+OS junk; names valid on Windows and macOS; archive 12.6 MB (limit 50 MiB), 27.3 MB unpacked (limit 256 MiB).
+
+Held for a reviewer (not blocking; accepted): the five Go builds in `dist/` (compiled executables), the hooks'
+scripts that run them ("Scripts the validator couldn't follow"), and `tests/run.sh` at 262,152 bytes (over
+256 KiB: fixed below).
+
+Could stop validation:
+- `.gitattributes` `* text=auto eol=lf` (the checklist stops on "attributes that rewrite file contents"; it
+  keeps scripts LF on Windows). **Decided (the user):** keep it; the user's Validate in the portal settles it
+  (validating a public repo submits nothing); only if it says "Couldn't validate that repository" is it
+  changed.
+- Every file in the plugin folder under 5 MiB: `dist/jeeves-windows-amd64.exe` is 5,116,928 bytes (limit
+  5,242,880).
+
+Policy:
+- **1.G** "must not query or extract data from Claude's memory, chat history, conversation summaries, or
+  user-generated or uploaded files and must not persistently store or use conversation content to build user
+  profiles or attempt to make any changes to Claude's behavior across sessions." Read literally, that is
+  Jeeves's purpose. Precedent: Anthropic's `claude-md-management` (captures session learnings into
+  CLAUDE.md, each line approved) and the third-party `remember` (records every session through hooks,
+  summarises it with Haiku, injects it at every session start) are listed. **Decided (the user):** submit,
+  with clear framing in the README.
+- **2.F** "must not direct Claude to dynamically pull behavioral instructions from external sources":
+  Jeeves installs CLAUDE.md from the data repo. Framing: the user's own private repo, holding the user's own
+  rules, checked on the way (risk scan, incoming skills held).
+- **3.A-E**: a privacy statement, a support and security contact, troubleshooting, at least three example
+  prompts, and a way for a reviewer to test. None existed. **Decided (the user):** support through GitHub
+  issues, security through GitHub's private vulnerability reporting (a repo setting the user turns on).
+
+Design (branch `feat/listing-readiness`):
+1. README:
+   - **Framing** (near the top): Jeeves acts only when the user runs it, or when the user turns background
+     updates on; it reads the session it runs in and the auto-memory files of the user's own devices, never
+     transcripts or history; what it writes goes to the user's own CLAUDE.md, rule files and skills, and to
+     the user's own git repo; nothing goes to the author or any service of the author's. One line on how it
+     differs from `claude-md-management`.
+   - **Privacy**: what is read, where it is kept (the user's devices and their own GitHub repo), what leaves
+     the machine (git to the user's remote, the daily version check to GitHub, background runs through the
+     user's own Claude Code sign-in), retention (the user's repo, until `/jeeves:cleanup` or deletion);
+     nothing collected by the author. Checked against "What Jeeves runs, sends and changes".
+   - **Examples**: at least three prompts with what each does (`/jeeves:setup`, `/jeeves always run the
+     tests before a commit`, `/jeeves:update` after a session, `/jeeves why do you keep this in a skill?`).
+   - **Troubleshooting**: the messages a user meets (locked device, refused push, conflict, verify failure,
+     not set up, Jeeves commands missing until `/reload-plugins`) and what to do.
+   - **Support and security**: issues; private vulnerability reporting.
+2. `SECURITY.md` (GitHub shows it on the repo's Security tab): how to report privately, what is in scope.
+3. `hooks/hooks.json`: quote the whole path, `"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot" --hook`, the
+   form a listed plugin (`remember`) uses; `claude plugin validate --strict`; tests that grep it.
+4. `tests/run.sh` under 256 KiB: move shared helpers to a sourced file beside it.
+5. Release check (step 4, `build-go.sh --check` or the release skill): fail when a file in `dist/` reaches
+   5 MiB or another tracked file outside `dist/` and `docs/images/` reaches 256 KiB, with the limit named.
+6. This section's submission notes (below) brought up to date.
+
+Tests: the suite; a test for the size check (a fake oversized file fails it); README claims traced to code.
+
+The user's steps, after 2.4.0 is tagged and pinned:
+- On GitHub: Settings > Security > Private vulnerability reporting: enable (a GitHub setting: the user's).
+- claude.ai/directory/manage on a paid plan (Pro, Max, Ultra; on Team or Enterprise an Owner): Plugin bundle,
+  repo `WinuxNomacs/jeeves`, folder the root, track the tag `v2.4.0` (moved with each release); the Claude
+  GitHub App connected to an account that can push to the repo (checked on submit).
+- **Validate** first; if it says "Couldn't validate that repository", stop and tell Claude (the line-ending
+  attribute).
+- Data handling: no personal data sent to the author or any third party; data stays on the user's devices
+  and the user's own git remote; nothing retained by the author; not aimed at under-18s.
+- Reviewer testing: a free GitHub account with a new private repo, `/jeeves:setup`, then the README's
+  examples.
+- Publish setting: the default (a reviewer publishes each version).
+
+## CLAUDE.md drift check (the user's request, 2026-12-09)
+
+Builds on the update skill's session review (`skills/update/SKILL.md`, step 3 curation, which already
+removes rules about things that "no longer exist (shown by the session, the memories or the repo)"). Gap:
+Jeeves never looks for drift on its own; a project CLAUDE.md that names a renamed script or a moved folder
+keeps it until a session trips over it. Anthropic's `claude-md-management` audits against the code; Jeeves
+should catch the same staleness, without its approve-every-line flow (Jeeves decides, reports, gives the
+undo: the user's decision, 2026-11-19).
+
+Design (branch `feat/drift-check`, skill text only):
+- Where: the project half of a user-run `/jeeves:update` review, every run (cheap, read-only). Not the
+  global CLAUDE.md (a tool missing on this machine alone is not drift: the existing rule) and not background
+  runs (they have no shell and only a copy of the files).
+- What: each concrete reference the project's CLAUDE.md files and `.claude/rules/` name: file and folder
+  paths, scripts and targets (`package.json` scripts, Makefile or justfile targets, `pyproject` entry points,
+  `scripts/<name>`), and the project skills they point to. Checked by reading the repo (Read, Glob, Grep);
+  never by running a command.
+- Outcome per stale reference: a clear successor (the script renamed, the file moved: one match) → corrected;
+  none → the reference removed, or the whole rule when nothing else in it holds; a protected rule (the
+  user's, Security) → asked, with the evidence. Each goes in the report with its undo, as `drift:` changes.
+- Paths with variables, globs or placeholders, and anything outside the repo, are skipped, not guessed.
+
+Tests: an agent dry run of the skill against a scratch project with a renamed script, a moved folder, a
+reference with no successor, a protected rule naming a missing file, and a placeholder path; the suite (some
+tests grep skill text).
 
 ## Commands out of bin/ (found 2026-12-06; the user's decision: release 2.0.3 first, then plan this)
 
