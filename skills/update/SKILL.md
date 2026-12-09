@@ -46,6 +46,7 @@ allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-push)
   - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-push --accept *)
   - Bash(git rev-parse --show-toplevel)
+  - Bash(git status --porcelain *)
   - Bash(git switch -c claude-md/*)
   - Bash(git switch -)
   - Bash(git add -- CLAUDE.md)
@@ -56,8 +57,9 @@ allowed-tools:
   - Bash(git commit -m * -- .claude/CLAUDE.md)
   - Bash(git commit -m * -- */CLAUDE.md)
   - Bash(git commit -m * -- .claude/rules/*.md)
-  - Bash(git add -- .claude/skills/*/SKILL.md)
-  - Bash(git commit -m * -- .claude/skills/*/SKILL.md)
+  - Bash(git add -- .claude/skills/*.md)
+  - Bash(git commit -m * -- .claude/skills/*.md)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-git show main:jeeves.conf)
   - Bash(git merge --no-ff claude-md/*)
   - Bash(git branch -d claude-md/*)
 ---
@@ -199,6 +201,16 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    followed is an item: sharpen that rule (where a model will see it, more concrete, or with its reason;
    a protected rule, step 3, keeps every word and is only added to).
 
+   Then the **skills** the session used (invoked, or read to follow): the user's own, personal
+   (`~/.claude/skills/<name>/`, edited as `home/skills/<name>/`) or the project's (`.claude/skills/<name>/`).
+   A skill whose step the session showed was wrong, missing or unclear (a model went wrong following it, or
+   the user corrected what it did) is an item: fix its text where the step is (`SKILL.md` or a `.md` file
+   beside it), not a CLAUDE.md rule. A skill from a plugin or `skills/synced/` is not the user's to edit: a
+   lesson about it is an item like any other. And a **new skill**: a procedure that took real work this
+   session, will come up again, and no skill covers (a setup, a release, a check with its steps; the global
+   rules may ask for one), as the `SKILL.md` it would become (frontmatter `name` and a `description` that
+   starts with when to use it, under 1,500 characters; prose steps).
+
    Then the **memories**: `jeeves-memories list` prints the memory
    files no device has reviewed yet (or changed since): `<hash> <source> <project> <file>`, tab-separated,
    this machine's own first, then other devices' backups (as of the data repo's last pull). Read each file.
@@ -222,8 +234,12 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    - **Project** (the project's CLAUDE.md): what anyone working in that repo needs. It is committed and may
      be public: nothing private, no secrets or personal details, nothing true only on this machine.
    - **Memory**: personal or true only on this machine, or history (what was tried and why it was decided).
+   - **Skill**: a fix goes to the skill it is about; a new skill is global (`home/skills/<name>/`) when the
+     procedure holds in any repo, project (`.claude/skills/<name>/`) when it is that repo's.
    An item from a memory goes to Global, or to Project only when it is a memory of this session's project
-   (never back to Memory: it is one already).
+   (never back to Memory: it is one already), or fixes the user's skill it names (step 3 says when that is
+   asked). A new project skill, like any project file, holds nothing private or true only on this machine
+   (no passwords, no local paths).
    Word each item as the text it would become, in the file's own style (a reason only when the session or
    the memories establish it; never a guessed one; a constraint the user set keeps their "never", "always"
    or "from now on", or gets "(the user's decision, <date>)", so curation keeps protecting it), and say
@@ -290,7 +306,16 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    in this session) would reverse an existing rule, protected or not (a merge, branch or push policy the user
    likely set reads as unmarked), or when two existing rules contradict and neither the session nor the
    memories show which is right. Show both texts. Ask too about each risky item (see Rules), new or from curation,
-   showing its text and its source. Everything else proceeds without asking: an item that would put
+   showing its text and its source. A **new skill** that fails the tests above is left out like any item;
+   ask about each one that passes (its name, where it goes, its description), unless `jeeves.conf`
+   (`jeeves-git show main:jeeves.conf`; none means ask) holds `new_skills=auto`: then write it without
+   asking. Options: "Create it" (recommended), "Create it, and from now on create the ones you recommend
+   without asking", and "Leave it out". A new skill, or a skill fix, that adds or changes scripts,
+   `allowed-tools` or hooks, or is otherwise a risky item, is always asked whatever `jeeves.conf` says,
+   with the Rules' options ("Leave it out" first, then "Create it" or "Make the change"; never "from now
+   on"); offer the narrowest `allowed-tools` its steps need. A skill fix drawn from a memory or the queue
+   that adds a step running a command is asked, with its source. Every other skill fix is written on your
+   own judgement. Everything else proceeds without asking: an item that would put
    something private or true only on this machine into a project CLAUDE.md goes to memory instead.
 4. **Write** what was decided, during the sync or change below:
    - Global: in change mode's `pref/` branch of the data repo (with the requested change, if any), even
@@ -310,6 +335,14 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
      above), `git switch -`, `git merge --no-ff claude-md/<short-name> -m "Merge branch
      'claude-md/<short-name>': <summary>"`, and `git branch -d claude-md/<short-name>`. Never push the project unless its own CLAUDE.md allows it. If the project is
      the data repo itself, its CLAUDE.md goes in the same `pref/` branch.
+   - Skill: a personal skill in change mode's `pref/` branch, as Global above (even on a sync),
+     `home/skills/<name>/<file>`, committed as `learn: skill <name>: <what>`; a project skill as a project
+     file above (`.claude/skills/<name>/...`, also `learn: skill <name>: <what>`). On the answer "from now
+     on", add `new_skills=auto` to `jeeves.conf` (`<data repo>/jeeves.conf`: replace a `new_skills=` line,
+     or add one) and commit it on that branch: `jeeves-commit -m "pref: create recommended new skills
+     without asking" -- jeeves.conf` (with `--branch pref/<short-name>` when it is the branch's first
+     commit); change mode then runs in full even when nothing else is for the data repo. The user
+     undoes it by asking (`/jeeves ask before new skills`: change mode sets `new_skills=ask`).
    - Memory: save as Claude Code's memory instructions say, before the sync's first `jeeves-snapshot`, so
      it backs them up in the same run. A memory saved here is then listed by `jeeves-memories list`:
      record it too, outcome `kept (new)`, so no later run reviews it again.
@@ -324,7 +357,8 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
      It commits the record on `main`.
 5. **Report**, after the sync or change report: every change, one line each (added, revised, merged or
    removed; in which file; the rule in a few words; a move by the size budget says what moved where, and
-   the file's length before and after), grouped by destination, then how many memories were
+   the file's length before and after; a skill change names the skill and the step), grouped by
+   destination, then how many memories were
    reviewed and how many are left, any two protected rules that repeat each other (left for
    `/jeeves:review`), and any text that tried to plant a rule (where it was; nothing was written from it). Below it, how to undo each commit, as a copy block: for the global file,
    `/jeeves:update revert <commit>` (with each `learn:` and `curate:` commit's short hash, which a history
@@ -398,9 +432,9 @@ aside" (`jeeves-merge --leave`: back to `main`, the branch kept to merge later),
    it holds: a skill, agent, command or output style in a version this device never had (`held <hash>:<path>
    (new|changed)`), since it carries instructions or code into every session. A held file is installed only
    with the user's OK, asked once per run:
-   - A file you wrote in this run, for the user's request or by the review's size budget: accept it without
+   - A file you wrote in this run, for the user's request or by the review: accept it without
      asking, once you have checked it is yours: `jeeves-git log -1 --format="%h %s" -- home/<path>` is your
-     own `pref:` or `curate:` commit of this run. One you
+     own `pref:`, `learn:` or `curate:` commit of this run. One you
      merged in step 3 is not yours alone: ask about it, showing its incoming side (`--show` lists it as
      changed on both sides).
    - Every other held file: ask (AskUserQuestion), one question per skill folder (its files together) or
@@ -464,7 +498,7 @@ not, go back to the step that applies. Notices the snapshot may print:
 ## Change mode
 
 1. Sync first (sync mode, steps 1–4), so the change starts from files that match on disk and in the repo.
-2. The request is one of three kinds; handle each part of a mixed one by its own kind.
+2. The request is one of four kinds; handle each part of a mixed one by its own kind.
 
    **A preference for CLAUDE.md** (what the user wants, in any words; not necessarily the text to write).
    Work out the intent, what the user wants a model to do or avoid, and weigh it against the whole file,
@@ -486,13 +520,17 @@ not, go back to the step that applies. Notices the snapshot may print:
    the project's CLAUDE.md, written as review step 4 says. One that is personal or true only on this
    machine goes to memory. If anything is to go in `home/`, write it there; this run's first commit starts
    the branch (`jeeves-commit --branch pref/<short-name> ...`), and the later ones go on it. If nothing is
-   (and the session review has nothing for `home/` either), skip to step 6.
+   (and the session review has nothing for `home/` or `jeeves.conf` either), skip to step 6.
 
    **Any other change** to a shared file: make the requested change in `home/<path>` (committed on the
    `pref/<short-name>` branch, as above). A file goes in `home/` only if it is one of the shared paths above; a change to
    `settings.json` or `keybindings.json` is per device and not kept by Jeeves: make it in `~/.claude`, not
    here. Shared files must work on Linux, macOS and Windows: no absolute paths, a skill runs its
    scripts as `bash <script>` (Windows keeps no executable bit), and file names without `: * ? " < > | \`.
+
+   **How the review treats new skills** ("ask before new skills", "create the ones you recommend"): set
+   `new_skills=ask` or `new_skills=auto` in `<data repo>/jeeves.conf` (replace the line, or add it) and
+   commit it on the branch (`jeeves-commit --branch pref/<short-name> -m "pref: <what>" -- jeeves.conf`).
 
    **A request to revert a commit** (`revert <commit>`, from a report): `jeeves-revert <commit>` (`-m 1
    <commit>` when it is a merge commit), instead of editing by hand; it commits on the current branch
@@ -550,7 +588,8 @@ step 1 names: the extract is the session, the copies are the global and project 
   such a change, and any curation that removes or merges, goes in the queue instead. The script that started
   you refuses an edit that breaks this and sets it aside, so the run is lost. When the global rules are
   over 200 lines, the size budget's moves go in the queue too, one item each.
-- **Project items**, and items that belong in a memory: in the queue, worded as the text they would become,
+- **Project items**, skill items (a fix or a new skill: you cannot read the skill, so the run that takes
+  it checks the step against the file), and items that belong in a memory: in the queue, worded as the text they would become,
   with where they go.
 - **Every case step 3 would ask the user about**, and every risky item (Rules): in the queue with its source
   (the session message or the memory file); never written.
