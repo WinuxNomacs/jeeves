@@ -2,7 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. CLAUDE.md drift check (below)
+- **Up next:** (empty)
 - **Then:** release 2.4.0 (explain-knowledge, both phases above), then the user submits it in the Anthropic
   portal (below, "Directory listing readiness": the user's steps)
 - **History:** the early decisions and the phases done before the Go port are in `docs/plan-history.md`
@@ -129,6 +129,24 @@ Design (branch `feat/drift-check`, skill text only):
 Tests: an agent dry run of the skill against a scratch project with a renamed script, a moved folder, a
 reference with no successor, a protected rule naming a missing file, and a placeholder path; the suite (some
 tests grep skill text).
+
+**Built (2026-12-09, branch `feat/drift-check`):** `skills/update/SKILL.md` step 3 "Drift", "Ask only here",
+steps 4 and 5, the `drift` kind in "Explaining a decision", auto mode (no drift check); README. Changed from
+the design after two agent dry runs on a scratch project (nine kinds of reference): the first found that
+"Grep for its name" cannot find a moved file, that a keyword or content match passed as a successor, and
+that rules saying where to put new things, or forbidding edits to generated code, would be removed. Now:
+- Checked: a file or folder a rule says is somewhere or to use, read, run or follow; a task-runner script
+  or target; a project skill. Not checked: where to put new things, what a rule forbids touching or calls
+  generated, variables, globs, placeholders, `.gitignore` matches, outside the repo.
+- A successor is an exact name match of the same kind, found once (Glob `**/<name>`), the checked files
+  left out; a near or content match is only a lesser option in a question.
+- Written without asking: only one successor for a file or folder a rule says is there or to read.
+  Asked: a successor for something run (a same-named script may do something else), no successor, several,
+  or a protected rule with a successor. "Keep it as it is" is recommended whenever the rule also states a
+  practice; "Remove it" only when its whole instruction is to use the missing thing. Never removed on
+  Jeeves's own judgement (the plan said "removed"; the dry runs showed removal loses conventions).
+- Curation no longer removes a project rule naming something the repo lacks: that is the drift check's.
+- `CLAUDE.local.md` and read-only imports: looked at, never written or asked; the report names stale lines.
 
 ## Commands out of bin/ (found 2026-12-06; the user's decision: release 2.0.3 first, then plan this)
 
@@ -1721,6 +1739,8 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **CLAUDE.md drift check** (2026-12-09, `feat/drift-check`): details above; skill text in
+  `skills/update/SKILL.md` (step 3 "Drift"), README.
 - **Directory listing readiness** (2026-12-09, `feat/listing-readiness`, with `fix/auto-verify`): details
   above; code in `hooks/hooks.json`, `internal/auto/hooks.go`, `.claude/skills/release/limits.sh`, README,
   `SECURITY.md`; tests in `tests/sync.sh` and `tests/auto.sh`.

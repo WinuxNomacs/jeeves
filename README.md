@@ -58,7 +58,9 @@ repo, anonymously): see [Privacy](#privacy).
 Anthropic's `claude-md-management` plugin adds what one session taught to a project's `CLAUDE.md`, a line at
 a time with your approval, and audits it against the code. Jeeves works across sessions, devices and every
 device's memories, on the global and project files, rule files and skills: it curates them, keeps their
-history, and keeps them the same on all your devices.
+history, and keeps them the same on all your devices. It also catches a project `CLAUDE.md` naming files,
+scripts or build targets the repo no longer has, though it does not write one from the code (Claude Code's
+`/init` does that).
 
 The live files stay in `~/.claude` (or in `CLAUDE_CONFIG_DIR` when you have moved Claude Code's folder). This plugin brings the scripts that move the copies, and hooks that run
 them for you:
@@ -133,6 +135,10 @@ itself when you ask to change a global preference, or when a snapshot reports ne
   a rule is written only when it is true, general for its file, actionable, not already there, and changes
   what a capable model would do anyway. Each run also prunes both `CLAUDE.md` files: duplicates merged,
   rules that restate default model behaviour or name tools that no longer exist removed, wording shortened.
+  In a project it also checks for drift: each file, folder, script or build target the project's
+  `CLAUDE.md` and rule files tell Claude to use or run is looked up in the repo (by looking, never by
+  running anything); one that moved is corrected when a file, script or skill of exactly the same name is
+  found in one place, and Jeeves asks about one that is gone rather than guessing.
   The Security section, rules you set as constraints ("never", "always", "from now on") and what you asked
   for in the session are never removed or weakened; Claude asks only when a change would reverse one of
   them, or when two rules contradict and nothing shows which is right. The global changes are written and
