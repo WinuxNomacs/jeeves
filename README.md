@@ -44,6 +44,22 @@ your own (the **data repo**), on Linux, macOS and Windows:
 - **Encrypted** if you want: with a passphrase, GitHub holds only encrypted copies, while the files on your
   devices stay plain. Each device asks for the passphrase once.
 
+**What Jeeves reads, and for whom.** Jeeves works for you alone. It reviews a session only when you ask
+(`/jeeves:update`, `/jeeves`) or, if you turn them on, in a background update; its hooks back up your files
+at each session start and after an edit to the global `CLAUDE.md`, without asking. It reads the session it
+runs in, your global and project `CLAUDE.md` and rule files, your agents, commands, skills and output styles,
+and the memory files Claude Code saved on each of your devices. It never copies transcripts or history into
+the data repo; a background update reads the session's transcript to make a short extract, which it gives
+to Claude and deletes when the run ends. What it learns becomes rules in your own `CLAUDE.md`, rule files and
+skills (or, now and then, a memory), kept in a private git repo you own. Nothing goes to the plugin's author
+or to any service of the author's (the daily release check reads a file from this plugin's public GitHub
+repo, anonymously): see [Privacy](#privacy).
+
+Anthropic's `claude-md-management` plugin adds what one session taught to a project's `CLAUDE.md`, a line at
+a time with your approval, and audits it against the code. Jeeves works across sessions, devices and every
+device's memories, on the global and project files, rule files and skills: it curates them, keeps their
+history, and keeps them the same on all your devices.
+
 The live files stay in `~/.claude` (or in `CLAUDE_CONFIG_DIR` when you have moved Claude Code's folder). This plugin brings the scripts that move the copies, and hooks that run
 them for you:
 
@@ -57,6 +73,16 @@ them for you:
 In hook mode the scripts print only when something needs attention (a conflict, newer files to install, a
 shared file deleted for every device, a problem), never a routine commit, and they never block a session:
 every call to GitHub stops after 30 seconds.
+
+## Examples
+
+| Type this | What happens |
+|---|---|
+| `/jeeves:setup` | First run on a device: finds or creates your private data repo on GitHub, offers to encrypt a new one, restores another device's memories if you want, runs the first sync and push, and offers permission rules that protect the plugin and let sessions read your shared files. |
+| `/jeeves always run the tests before committing` | Fits the request to your rules: revises the rule that covers it, or adds one where Claude reads it best (the global or project `CLAUDE.md`, a rule file, a skill, or a memory), or names the rule that already says it. Global changes reach every device. It also reviews the session. The reply says where each change went and how to undo it. |
+| `/jeeves:update`, at the end of a working session | Reviews the session and up to 25 unreviewed memories from any device, saves what is worth keeping, prunes what no longer helps, and reports each change with its revert; then syncs and pushes the data repo (a project's `CLAUDE.md` changes are committed in that project, never pushed). |
+| `/jeeves why do you keep procedures in skills?` | Explains how Jeeves organizes your knowledge, with links to Claude Code's docs; changes nothing. |
+| `/jeeves:restore`, on a new machine | Brings back another device's project memories, for the projects that exist here. |
 
 ## Skills
 
@@ -413,6 +439,35 @@ counts as none while no repo is there, so the record still wins, in `/jeeves:set
 `--data-repo` and runs everything after it bare: a permission rule does not match past a `cd` outside the
 project or a `JEEVES_DATA=` prefix, so commands written that way would each ask for approval.
 
+## Privacy
+
+Jeeves is software you run, not a service: its author runs no server and collects nothing, no usage data
+and no telemetry.
+
+- **What it reads:** on your device, your `~/.claude` knowledge files (`CLAUDE.md`, rule files, agents,
+  commands, skills, output styles), each project's memory files, and a project's `CLAUDE.md` and rule files
+  when you review that project. In a session you run, it reviews the conversation Claude already has. A
+  background update (off unless you turn it on) reads the session's transcript to make a short extract,
+  kept in a private temporary folder and deleted when the run ends.
+- **Where it keeps it:** on your devices and in your data repo, a private git repository on your own GitHub
+  account. Memories can hold whatever Claude saved about your projects; each device's are backed up under
+  `hosts/<host>/`, so every clone of the data repo holds them and `/jeeves:update` reviews them for rules,
+  but they are installed on a device only when you restore them there. With encryption on, GitHub holds only encrypted
+  file contents (file names, which include device names and project paths, sizes and commit messages stay
+  readable).
+- **What leaves your machine:** git traffic to your data repo's remote; once a day an anonymous request to
+  `raw.githubusercontent.com` to check for a newer release (`JEEVES_UPDATE_CHECK=off` stops it); the GitHub
+  CLI and an `ssh -T git@github.com` check during setup. In a session you run, what `/jeeves:update` and
+  `/jeeves:review` read, other devices' memories included, reaches Anthropic as any file Claude reads does;
+  with background updates on, so does what the headless Claude Code session reads, under your own account
+  (Anthropic's privacy policy covers both). The full list is
+  under [What Jeeves runs, sends and changes](#what-jeeves-runs-sends-and-changes).
+- **How long:** as long as you keep the data repo. `/jeeves:cleanup` folds old history into one commit;
+  deleting the repo deletes the copy. On the device, a cleanup keeps the history it removed in
+  `.sync-state/history-before-cleanup.bundle` until the next cleanup, and a restore keeps the files it
+  replaced in `.sync-state/overwritten/` (neither is committed). On GitHub, commits a force-push replaced can stay reachable by their
+  hash until GitHub removes them.
+
 ## What Jeeves runs, sends and changes
 
 Everything Jeeves does runs from the commands in `scripts/` and from the skills' instructions to Claude. The
@@ -452,7 +507,8 @@ Anthropic itself, except through Claude Code when you turn background updates on
 - Anthropic, only with background updates on (`/jeeves:autoupdate`; off by default): the Stop hook starts
   `claude -p` (headless Claude Code, under your account and plan), which sends what it reads to Anthropic's
   API as any Claude Code session does: an extract of the session's conversation (no tool output), your
-  global rules, the project's CLAUDE.md and up to 25 memory files.
+  global CLAUDE.md and rule files, the project's CLAUDE.md and `.claude/rules/`, and up to 25 unreviewed
+  memory files from any device.
 - GitHub during `/jeeves:setup` only: your GitHub CLI (`gh`) checks you are signed in, finds or creates your
   private data repo and tags it with a topic; `ssh -T git@github.com` checks whether your SSH key is
   accepted (it never adds GitHub's host key for you).
@@ -636,7 +692,8 @@ SHA256:tXt+0kjefgqd/mSjv7xDjFj6/u9LxpK+vv9gZhxgZy8 jeeves-release (ED25519)
 ```
 
 At every session start, `jeeves-verify` checks the plugin's files against the signed `MANIFEST`. If any file
-changed, is missing or was added (a link counts), it says so and Jeeves's hooks do nothing more;
+changed, is missing or was added (a link counts), it says so, and Jeeves's hooks take no snapshot and
+start no background update;
 `/jeeves:update` and `/jeeves:review` stop too, until the plugin is reinstalled. The signature check needs
 OpenSSH 8.1 or later (`ssh-keygen -Y`); without it, the files are still checked against the `MANIFEST`, and
 when they match it says the signature could not be checked and Jeeves carries on. This catches changes on disk; it cannot stop
@@ -652,6 +709,27 @@ Install the plugin and run `/jeeves:setup`. Signed in to GitHub with the GitHub 
 repo by itself (otherwise give its URL: `/jeeves:setup <url>`), clones it, asks for the passphrase if it is
 encrypted, offers to restore another device's memories, and merges this machine's shared files with the repo's (keeping what both hold, asking before
 dropping text).
+
+## Troubleshooting
+
+- **Jeeves commands are missing from the `/` menu** after an install or update: start a new session
+  (`/reload-plugins` is not always enough).
+- **The plugin is refused with `Unrecognized keys: "displayName", "userConfig"`:** Claude Code is too old;
+  run `claude update`.
+- **"Jeeves is not set up on this machine yet":** run `/jeeves:setup`.
+- **"this device is locked: run /jeeves:encryption":** the data repo is encrypted and this device does not
+  hold the key; `/jeeves:encryption` unlocks it with your passphrase.
+- **"the installed plugin differs from its signed release":** the plugin's files changed after install, so
+  the hooks take no snapshot and start no background update. Reinstall (`claude plugin uninstall jeeves@jeeves`, then install) before running
+  `/jeeves:update` or `/jeeves:review`.
+- **A session-start message about newer files, a conflict or a diverged `main`:** run `/jeeves:update`; it
+  installs what is new and merges both sides, asking only when both changed the same passage differently,
+  and asks before installing a skill, agent, command or output style from another device.
+- **A push was refused or failed:** nothing is lost: the commits stay on this device's `main`. Another
+  device pushed first, or you were offline; run `/jeeves:update` again (it fetches and merges).
+- **A command says where Jeeves runs:** there is no build for this system; see the requirements under
+  [Install](#install).
+- **Which version is running, and from where:** `/jeeves:version`.
 
 ## Uninstall
 
@@ -687,6 +765,14 @@ folder and its copy on GitHub: delete those yourself if you no longer want the b
 `tests/run.sh` (or `tests/run.sh <part of a test name>`). Each test uses a scratch `~/.claude`, data repo and
 bare remote, so nothing real is touched. With age 1.3.0 or later on the PATH, the encryption tests also
 read Jeeves's files with the age command line (skipped without it). The Go code has its own tests (`go test ./...`).
+
+## Support and security
+
+- **Questions and bugs:** [open an issue](https://github.com/WinuxNomacs/jeeves/issues), with what
+  `/jeeves:version` shows. Never paste a passphrase, a key, or your data repo's contents.
+- **Security problems:** report them privately, not in an issue: on the repo's **Security** tab,
+  **Report a vulnerability** (GitHub's private vulnerability reporting). [SECURITY.md](SECURITY.md) says
+  what is in scope.
 
 ## License
 

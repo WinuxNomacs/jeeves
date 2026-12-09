@@ -96,7 +96,10 @@ code that runs, and the release check would warn at every session start.
   `JEEVES_LOCK_PID`, is the shell's `$$`, which exec keeps and Git Bash's `kill -0` knows); with no build for
   the machine, or one that cannot start, it says where Jeeves runs and exits 1. It starts no process of its
   own (each costs tens of milliseconds in Git Bash).
-- `tests/run.sh` — tests; each runs against a scratch `~/.claude`, data repo and bare remote.
+- `tests/run.sh` — tests; each runs against a scratch `~/.claude`, data repo and bare remote. It holds the
+  helpers and the run list, and sources the tests by area (`tests/sync.sh`, `encryption.sh`, `auto.sh`): every
+  file stays under the plugin directory's 256 KiB limit (`.claude/skills/release/limits.sh`, run by a test and
+  release step 4).
 - The Go program (`upcoming-changes.md` "Go port"): `go.mod`, `cmd/jeeves/` (one program, a subcommand per
   `scripts/` wrapper), `internal/lib/` (shared code: finding the data repo, tracked paths, hashes, the sync
   record, copies, locks, age, key stores, passphrase dialogs), `internal/<command>/`, `internal/proc/`
@@ -111,6 +114,9 @@ code that runs, and the release check would warn at every session start.
   `dist/` is not a build of the source. `go test ./...` beside the suite. `jeeves-verify` stays bash (it
   checks the builds). On Windows, Git Bash hands the program Windows-form paths; it converts them back with
   `cygpath` (about 150 ms a call there) only where a path is printed or recorded.
+- `SECURITY.md` — how to report a vulnerability (GitHub's private reporting) and what is in scope.
+- `docs/plan-history.md` — the plan's early decisions and pre-Go-port phases, moved out of
+  `upcoming-changes.md` (2026-12-09) to keep it under 256 KiB; move older sections there again when it nears it.
 - `.claude/skills/release/` — the release procedure (a skill for working on the repo, not shipped as one).
 - `.claude/skills/upgrade-smoke/` — the upgrade smoke test (`/upgrade-smoke`, only on the user's word): real
   Claude Code sessions on a scratch install through an upgrade, with a guard on the real `~/.claude`.

@@ -2,7 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. Directory listing readiness (below) · 2. CLAUDE.md drift check (below)
+- **Up next:** 1. CLAUDE.md drift check (below)
 - **Then:** release 2.4.0 (explain-knowledge, both phases above), then the user submits it in the Anthropic
   portal (below, "Directory listing readiness": the user's steps)
 - **History:** the early decisions and the phases done before the Go port are in `docs/plan-history.md`
@@ -72,6 +72,24 @@ Design (branch `feat/listing-readiness`):
 6. This section's submission notes (below) brought up to date.
 
 Tests: the suite; a test for the size check (a fake oversized file fails it); README claims traced to code.
+
+**Built (2026-12-09, branch `feat/listing-readiness`):**
+- Hooks quote each program path whole (`"${CLAUDE_PLUGIN_ROOT}/scripts/jeeves-snapshot" --hook`); a test holds
+  every hook to that form.
+- `tests/run.sh` split by area (`tests/sync.sh`, `encryption.sh`, `auto.sh`, sourced by `run.sh`); the
+  plan's early decisions and pre-Go-port phases moved to `docs/plan-history.md` (`upcoming-changes.md` had
+  passed 256 KiB too, with this plan). `.claude/skills/release/limits.sh` checks the directory's file limits
+  (5 MiB, 256 KiB but for images, fonts and `dist/`, 512 files, no links or OS junk); a test and release
+  step 4 run it.
+- README: "What Jeeves reads, and for whom" and the `claude-md-management` comparison near the top;
+  "Examples"; "Privacy"; "Troubleshooting"; "Support and security". `SECURITY.md`.
+- An independent review traced every new claim to the code and found 17 corrections, all applied, and one
+  code gap: only the snapshot hooks ran `jeeves-verify`, so with background updates on, the Stop hook could
+  start a run (which commits and pushes) from a changed install. Fixed (`fix/auto-verify`): the Stop hook
+  runs the same check when a run is due and logs the skip; a test seen failing first.
+- Open, the user's: GitHub's private vulnerability reporting is off (`gh api
+  repos/WinuxNomacs/jeeves/private-vulnerability-reporting`: `enabled: false`, 2026-12-09); the README and
+  `SECURITY.md` point reporters at it.
 
 The user's steps, after 2.4.0 is tagged and pinned:
 - On GitHub: Settings > Security > Private vulnerability reporting: enable (a GitHub setting: the user's).
@@ -1703,6 +1721,9 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **Directory listing readiness** (2026-12-09, `feat/listing-readiness`, with `fix/auto-verify`): details
+  above; code in `hooks/hooks.json`, `internal/auto/hooks.go`, `.claude/skills/release/limits.sh`, README,
+  `SECURITY.md`; tests in `tests/sync.sh` and `tests/auto.sh`.
 - **Jeeves explains how it organizes knowledge** (2026-12-09, `feat/explain-knowledge`): details above.
 - **The review improves skills** (2026-12-09, `feat/review-improves-skills`): "Knowledge review
   2026-12-09" item 5.
