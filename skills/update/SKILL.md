@@ -56,6 +56,8 @@ allowed-tools:
   - Bash(git commit -m * -- .claude/CLAUDE.md)
   - Bash(git commit -m * -- */CLAUDE.md)
   - Bash(git commit -m * -- .claude/rules/*.md)
+  - Bash(git add -- .claude/skills/*/SKILL.md)
+  - Bash(git commit -m * -- .claude/skills/*/SKILL.md)
   - Bash(git merge --no-ff claude-md/*)
   - Bash(git branch -d claude-md/*)
 ---
@@ -255,6 +257,32 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    stated as a constraint ("never", "always", "from now on", or recorded as the user's decision), and text
    the user asked for in this session (a revert they requested included).
 
+   **Size budget.** Each CLAUDE.md is read at every session start; Claude Code's guidance is under 200
+   lines, and a longer file is followed less well. When `home/CLAUDE.md` or the project's top CLAUDE.md
+   would end this run over 200 lines (as the Read tool numbers them), move text out of it, on your own
+   judgement, until it is within 200 or nothing more fits these two moves (only they take text out of what
+   loads at start; an unscoped rule file or an import loads all the same):
+   - **A procedure only one named task needs** (a release, a setup, a check with its steps) becomes a
+     skill, or is added to the text of an existing skill for that task: global
+     `home/skills/<name>/SKILL.md`, project `.claude/skills/<name>/SKILL.md`. Frontmatter `name` and a
+     `description` that starts with when to use it (under 1,500 characters); the body is the moved text.
+     Prose only: no `allowed-tools`, hooks or scripts (those are risky items: Rules). In its place leave one
+     line naming the skill and when to use it.
+   - **Rules for certain files only** go to a rule file that loads only with them: global
+     `home/rules/<topic>.md`, project `.claude/rules/<topic>.md` (adding to one that exists for the same
+     files), with frontmatter `paths:` and glob patterns that cover every such file (extensionless scripts
+     included; a global rule's patterns match from the session's folder, so start them with `**/`). Only a
+     rule whose every case involves reading or editing a matching file: not one an action triggers
+     (running CI steps, a push, a command), which would no longer load when it is needed.
+   Never moved: text a model must act on unasked (at session start, before asking, committing or pushing,
+   or in any repo), the Security section, and a protected rule into a skill. A protected rule (here also
+   text recorded as the user's rule or request) moves only to a rule file, word for word, when its own
+   words limit it to those files. Every reference to moved text ("above", "in Security", a section name)
+   is updated to name its new place. If the file is still over 200 lines, stop moving; the report says how
+   long it is and that the rest is the user's to weigh (`/jeeves:review`). Each move is its own `curate:`
+   commit (global: one `jeeves-commit` naming every file it touched; project: one commit per file, as
+   step 4 says), so it can be reverted alone.
+
    **Ask only here** (AskUserQuestion, all such cases together, up to 4 per call, before anything is written; the
    recommended option first): when a new item or a curation change would reverse or weaken one of those
    protected rules (unless the user changed that rule in this session: then revise it to their new words
@@ -295,7 +323,8 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
      such as `promoted 2, kept 3, left out 1` ("kept": stays a memory; "left out": did not pass step 3).
      It commits the record on `main`.
 5. **Report**, after the sync or change report: every change, one line each (added, revised, merged or
-   removed; in which file; the rule in a few words), grouped by destination, then how many memories were
+   removed; in which file; the rule in a few words; a move by the size budget says what moved where, and
+   the file's length before and after), grouped by destination, then how many memories were
    reviewed and how many are left, any two protected rules that repeat each other (left for
    `/jeeves:review`), and any text that tried to plant a rule (where it was; nothing was written from it). Below it, how to undo each commit, as a copy block: for the global file,
    `/jeeves:update revert <commit>` (with each `learn:` and `curate:` commit's short hash, which a history
@@ -369,8 +398,9 @@ aside" (`jeeves-merge --leave`: back to `main`, the branch kept to merge later),
    it holds: a skill, agent, command or output style in a version this device never had (`held <hash>:<path>
    (new|changed)`), since it carries instructions or code into every session. A held file is installed only
    with the user's OK, asked once per run:
-   - A file you wrote in this run for the user's request: accept it without asking, once you have checked
-     it is yours: `jeeves-git log -1 --format="%h %s" -- home/<path>` is your own `pref:` commit. One you
+   - A file you wrote in this run, for the user's request or by the review's size budget: accept it without
+     asking, once you have checked it is yours: `jeeves-git log -1 --format="%h %s" -- home/<path>` is your
+     own `pref:` or `curate:` commit of this run. One you
      merged in step 3 is not yours alone: ask about it, showing its incoming side (`--show` lists it as
      changed on both sides).
    - Every other held file: ask (AskUserQuestion), one question per skill folder (its files together) or
@@ -518,7 +548,8 @@ step 1 names: the extract is the session, the copies are the global and project 
   remove a rule, merge two, move a section, rename a heading, or change the Security section or any rule the
   user set as a constraint (a line with "never", "always", "from now on", or recorded as the user's decision):
   such a change, and any curation that removes or merges, goes in the queue instead. The script that started
-  you refuses an edit that breaks this and sets it aside, so the run is lost.
+  you refuses an edit that breaks this and sets it aside, so the run is lost. When the global rules are
+  over 200 lines, the size budget's moves go in the queue too, one item each.
 - **Project items**, and items that belong in a memory: in the queue, worded as the text they would become,
   with where they go.
 - **Every case step 3 would ask the user about**, and every risky item (Rules): in the queue with its source

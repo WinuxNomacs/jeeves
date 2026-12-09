@@ -2,8 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. A size budget for CLAUDE.md · 2. The review improves skills (both in "Knowledge review
-  2026-12-09" below)
+- **Up next:** 1. The review improves skills ("Knowledge review 2026-12-09" below)
 - **The user's, any time:** submit the current release (2.2.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -273,6 +272,14 @@ Decided with the user (2026-12-09):
 4. **A size budget for CLAUDE.md:** over 200 lines, curation moves text out on its own judgement: multi-step
    procedures to personal skills, rules for certain files to path-scoped files in `~/.claude/rules/` (for a
    project, `.claude/rules/`). A protected rule moves word for word. Each move reported and revertible.
+   **Built** (`feat/claude-md-size-budget`): update skill step 3 "Size budget" (only the two moves that take
+   text out of what loads at start; prose-only skills; a protected rule moves only where its own words
+   limit it; Security stays), the review's own `curate:` files accepted by `jeeves-apply` without asking,
+   background runs queue the moves, allow rules for `.claude/skills/*/SKILL.md`. A dry run on the real files
+   (2026-12-09) led to: nothing a model must act on unasked moves; a protected rule never moves into a
+   skill; a `paths:` file only for rules every case of which touches a matching file (not action-triggered
+   ones); references updated; reuse an existing skill; stop when still over. Expected then: the global file
+   here about 220 lines (still over, left to the user via `/jeeves:review`), this repo's about 196.
 5. **The review improves skills:** it fixes the wording of a personal or project skill used in the session
    when the session showed a step was wrong. A new skill, and any change to a skill's scripts or allowed
    tools, is asked, with Jeeves's recommendation; the question offers to accept future recommendations of
@@ -1503,6 +1510,8 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **A size budget for CLAUDE.md** (2026-12-09, `feat/claude-md-size-budget`): "Knowledge review
+  2026-12-09" item 4.
 - **The review reads the whole ruleset** (2026-12-09, `feat/review-whole-ruleset`): "Knowledge review
   2026-12-09" item 3.
 - **Sync `rules/` and `output-styles/`** (2026-12-09, `feat/sync-rules-output-styles`): "Knowledge review
