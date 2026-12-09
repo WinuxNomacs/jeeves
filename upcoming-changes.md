@@ -2,7 +2,7 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. The review improves skills ("Knowledge review 2026-12-09" below)
+- **Up next:** (empty)
 - **The user's, any time:** submit the current release (2.2.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -284,7 +284,11 @@ Decided with the user (2026-12-09):
    when the session showed a step was wrong. A new skill, and any change to a skill's scripts or allowed
    tools, is asked, with Jeeves's recommendation; the question offers to accept future recommendations of
    new skills without asking (a setting, shared in `jeeves.conf`). The setting never covers risky items
-   (Rules: a download, a permission, a hook), which are always asked.
+   (Rules: a download, a permission, a hook), which are always asked. **Built** (`feat/review-improves-skills`):
+   update skill step 1 (skills used, new skill), step 2 (Skill destination), step 3 (asked with the
+   recommendation; `new_skills=auto` in `jeeves.conf` skips the question for recommended ones), step 4 (written
+   in `pref/` as `learn: skill ...`; `jeeves-apply` accepts the review's own `learn:` commit), change mode
+   sets `new_skills=`, background runs queue skill items.
 6. **Memories:** left alone (the user's decision): a promoted memory stays; the review record notes it.
 
 ## Version command and a single background-updates offer (the user's request, 2026-12-08)
@@ -1510,6 +1514,8 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **The review improves skills** (2026-12-09, `feat/review-improves-skills`): "Knowledge review
+  2026-12-09" item 5.
 - **A size budget for CLAUDE.md** (2026-12-09, `feat/claude-md-size-budget`): "Knowledge review
   2026-12-09" item 4.
 - **The review reads the whole ruleset** (2026-12-09, `feat/review-whole-ruleset`): "Knowledge review

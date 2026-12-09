@@ -97,7 +97,10 @@ itself when you ask to change a global preference, or when a snapshot reports ne
   rule where it already lives. When a `CLAUDE.md` would end over 200 lines (Claude Code's guidance), it
   moves text out of it on its own judgement: multi-step procedures become skills, and rules for certain
   files go to rule files that load only with them (`paths:`); rules you set move word for word, and each
-  move is reported and revertible. It sorts each item into the global
+  move is reported and revertible. It also improves your skills: a skill whose step misled the session is
+  fixed where the step is; a new skill for a procedure that took real work is proposed with its
+  recommendation, and you can let it create the ones it recommends without asking from then on (never one
+  with scripts, allowed tools or hooks, which is always asked). It sorts each item into the global
   `CLAUDE.md` (holds in any repo), the project's `CLAUDE.md` (anyone working in that repo needs it; nothing
   private, since it may be public) or memory (personal or this machine only), worded as the rule it would
   become, revising an existing rule where one covers it. Claude decides without asking you about each item:
@@ -368,7 +371,8 @@ A git repo with:
   transcripts, caches. `jeeves-scan` stops a push that would send a secret.
 - `hosts/.memory-review`: the memories the session review has reviewed (a hash and what came of it, one per
   line), so no device offers the same memory twice.
-- `jeeves.conf` (optional), shared by all devices: the automatic history cleanup's settings
+- `jeeves.conf` (optional), shared by all devices: the automatic history cleanup's settings, and
+  `new_skills=auto` once you let the review create the new skills it recommends without asking
   (`backup_settings`, which versions before 2.0 read, no longer does anything).
 - `.gitignore`: `.sync-state/` and `*.sync-tmp`; `.gitattributes`: `* -text`, so files are kept byte for
   byte, line endings included (and, when encrypted, the filter for `home/` and `hosts/`). A data repo made
