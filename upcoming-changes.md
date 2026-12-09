@@ -291,6 +291,14 @@ Decided with the user (2026-12-09):
    sets `new_skills=`, background runs queue skill items.
 6. **Memories:** left alone (the user's decision): a promoted memory stays; the review record notes it.
 
+Release review for 2.3.0 (2026-12-09), fixed on `fix/release-230-review`: a binary or over-1-MiB file an
+earlier version shared could never be deleted (now a file gone from one side whose other copy is what this
+device synced is carried through as a deletion; one this device never had is neither installed nor named);
+a project move took several commits, none revertible alone (now its own `claude-md/` branch and merge); the
+after-sync checks did not allow the `not shared` notice; a misplaced comment; output styles missing from two
+lines. Left as is: the git allow rules' `*` also matches extra paths (`git add -- a.env x/CLAUDE.md`), as the
+older CLAUDE.md rules did; the effect is a local commit, never a push, without a prompt.
+
 ## Version command and a single background-updates offer (the user's request, 2026-12-08)
 
 Request: a Jeeves command `version` that reports the version and the install path; and the background-updates

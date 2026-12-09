@@ -398,7 +398,7 @@ func (s *run) switchToCleanedHistory(lastOrigin string) {
 		os.Remove(tmp)
 	} else {
 		// Nothing known as shared: every file that differs from the repo becomes a conflict to merge.
-		for _, p := range lib.AllTracked(s.e.ClaudeHome, r.HomeCopy) {
+		for _, p := range lib.AllTracked(s.e.ClaudeHome, r.HomeCopy, nil) {
 			r.SetBase(p, "-", "")
 		}
 	}
@@ -608,7 +608,7 @@ func (s *run) record() int {
 	for _, p := range s.changed("home") {
 		left[strings.TrimPrefix(p, "home/")] = true
 	}
-	all := lib.AllTracked(e.ClaudeHome, r.HomeCopy)
+	all := lib.AllTracked(e.ClaudeHome, r.HomeCopy, bases)
 	collisions := lib.CaseCollisions(all)
 	renamed := caseRenames(collisions, lib.TrackedUnder(e.ClaudeHome), lib.TrackedUnder(r.HomeCopy))
 	for _, p := range all {
@@ -832,7 +832,7 @@ func (s *run) record() int {
 	if linked := lib.LinkedDirs(e.ClaudeHome); len(linked) > 0 && !o.hook {
 		s.say("links to folders are not followed, so new files in them are not shared (files already shared still sync): %s", strings.Join(linked, " "))
 	}
-	if left := lib.LeftOut(e.ClaudeHome, r.HomeCopy); len(left) > 0 && !o.hook {
+	if left := lib.LeftOut(e.ClaudeHome, r.HomeCopy, bases); len(left) > 0 && !o.hook {
 		s.say("not shared (every device would install it, and the risk check cannot read it): %s", strings.Join(left, "; "))
 	}
 	// Newer skills, agents, commands and output styles are held by jeeves-apply until the user accepts them.

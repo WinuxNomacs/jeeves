@@ -296,8 +296,9 @@ AskUserQuestion: the obvious options, the recommended one first; they can still 
    words limit it to those files. Every reference to moved text ("above", "in Security", a section name)
    is updated to name its new place. If the file is still over 200 lines, stop moving; the report says how
    long it is and that the rest is the user's to weigh (`/jeeves:review`). Each move is its own `curate:`
-   commit (global: one `jeeves-commit` naming every file it touched; project: one commit per file, as
-   step 4 says), so it can be reverted alone.
+   commit (global: one `jeeves-commit` naming every file it touched; project: each move on its own
+   `claude-md/` branch, one commit per file as step 4 says, merged on its own), so it can be reverted alone
+   (for a project, `git revert -m 1 <its merge>`).
 
    **Ask only here** (AskUserQuestion, all such cases together, up to 4 per call, before anything is written; the
    recommended option first): when a new item or a curation change would reverse or weaken one of those
@@ -453,7 +454,7 @@ aside" (`jeeves-merge --leave`: back to `main`, the branch kept to merge later),
    Incoming changes to `CLAUDE.md` and to rule files (`rules/`) are installed without asking (the user's choice): the report summarises
    them from the `--show` diff in a line or two and names every flag; for a flagged one it also gives the
    commit that brought it and its undo (`/jeeves:update revert <commit>`). Then `jeeves-snapshot` again: it
-   must print nothing but the notice for files left held, and `jeeves-status` must list no paths but those. If
+   must print nothing but the notices for files left held and files not shared, and `jeeves-status` must list no paths but the held ones. If
 not, go back to the step that applies. Notices the snapshot may print:
    - `<folder>/ gone from ...`: a shared folder vanished from `~/.claude`, so its files were not deleted.
      Ask the user (AskUserQuestion), naming the files (`jeeves-git ls-files home/<folder>`): "Leave them for now"
@@ -548,7 +549,8 @@ not, go back to the step that applies. Notices the snapshot may print:
    A run whose only commit is a revert made on `main` has no branch: go on to step 4.
 4. `jeeves-apply` (installs it into `~/.claude`; a skill, agent, command or output style you wrote for the request is held:
    accept it as sync mode step 4 says; a held file the user already answered about in this run is not
-   asked again), then `jeeves-snapshot` (it must print nothing but the notice for files left held).
+   asked again), then `jeeves-snapshot` (it must print nothing but the notices for files left held and
+   files not shared).
 5. `jeeves-push`, as in sync mode step 5.
 6. Report each part in a line or two, quoting the rule as written (the user approves nothing beforehand,
    so the report shows what was decided): revised, added, or already covered (the rule that covers it,

@@ -89,7 +89,7 @@ func TestAllTrackedIsTheSortedUnion(t *testing.T) {
 			os.WriteFile(filepath.Join(root, f), nil, 0o644)
 		}
 	}
-	if got := strings.Join(AllTracked(a, b), " "); got != "CLAUDE.md agents/a.md skills/B.md skills/b.md" {
+	if got := strings.Join(AllTracked(a, b, nil), " "); got != "CLAUDE.md agents/a.md skills/B.md skills/b.md" {
 		t.Errorf("got %q", got)
 	}
 }
