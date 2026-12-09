@@ -382,6 +382,10 @@ not, go back to the step that applies. Notices the snapshot may print:
      starts from on this machine, then a new session, or, only if this machine replaces that one,
      `jeeves-snapshot --replace-host`. Ask which.
    - `still being written`: run `jeeves-snapshot` again in a moment.
+   - `not shared (...)`: a binary file, or one over 1 MiB, in a skill, agent or command folder: it stays on
+     this device (a copy already in the data repo stays as it was). Name each in the report with its reason;
+     if a skill needs it, it can be made text (a script that builds or fetches it is a risky item) or kept
+     per device.
    - `could not copy`, `could not back up` or `the commit would not hold`: nothing was recorded. Report it
      as it is (a full disk, a read-only folder, a `.gitattributes` rule) and stop.
 5. If `main` is ahead: `jeeves-push`. It pushes only after the secrets check (`jeeves-scan`) and the risk
