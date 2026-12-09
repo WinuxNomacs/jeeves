@@ -2,8 +2,8 @@
 
 ## Phases (current and upcoming)
 
-- **Up next:** 1. The review reads the whole ruleset · 2. A size budget for CLAUDE.md · 3. The review improves
-  skills (all in "Knowledge review 2026-12-09" below)
+- **Up next:** 1. A size budget for CLAUDE.md · 2. The review improves skills (both in "Knowledge review
+  2026-12-09" below)
 - **The user's, any time:** submit the current release (2.2.0) in the Anthropic portal (below, "Anthropic directory submission")
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
@@ -264,7 +264,12 @@ Decided with the user (2026-12-09):
    `t_rule_files_sync_like_claude_md_and_output_styles_are_held` (seen failing on the old code).
 3. **The review reads the whole ruleset:** global CLAUDE.md and `rules/`; for the project, its CLAUDE.md,
    `.claude/rules/`, `CLAUDE.local.md` (read only: personal), subfolder CLAUDE.md files and what they import;
-   so a new item revises the rule where it lives instead of repeating or contradicting it.
+   so a new item revises the rule where it lives instead of repeating or contradicting it. **Built**
+   (`feat/review-whole-ruleset`): update skill steps 1-4 (read, place, curate across files, write the file
+   that holds the rule; allow rules for `.claude/rules/*.md` and `*/CLAUDE.md`, `Read(~/.claude/rules/**)`);
+   background runs get read-only copies of `home/rules/` and the project's `.claude/rules/` (`.md` only,
+   at most 50 of up to 64 KiB, no links) named in the brief; an item revising one goes in the queue. Test:
+   `t_a_background_run_reads_the_global_and_project_rule_files` (seen failing on the old code).
 4. **A size budget for CLAUDE.md:** over 200 lines, curation moves text out on its own judgement: multi-step
    procedures to personal skills, rules for certain files to path-scoped files in `~/.claude/rules/` (for a
    project, `.claude/rules/`). A protected rule moves word for word. Each move reported and revertible.
@@ -1498,6 +1503,8 @@ Suite 105 passed (2026-11-19).
 
 ## Done
 
+- **The review reads the whole ruleset** (2026-12-09, `feat/review-whole-ruleset`): "Knowledge review
+  2026-12-09" item 3.
 - **Sync `rules/` and `output-styles/`** (2026-12-09, `feat/sync-rules-output-styles`): "Knowledge review
   2026-12-09" item 2.
 - **Skill folder hygiene** (2026-12-09, `feat/skill-folder-hygiene`): "Knowledge review 2026-12-09" item 1.

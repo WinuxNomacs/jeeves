@@ -2423,6 +2423,7 @@ run=${2#/jeeves:update auto }
 cp "$run/extract.txt" "$FAKE_LOG.extract" 2>/dev/null
 cp "$run/brief.md" "$FAKE_LOG.brief" 2>/dev/null
 ls -A "$run" > "$FAKE_LOG.files"
+(cd "$run" && find global-rules project-rules -type f 2>/dev/null | sort) > "$FAKE_LOG.rules"
 ok() { echo '{"type":"result","is_error":false,"total_cost_usd":0.01,"duration_ms":5,"num_turns":2,"result":"done","usage":{"input_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":2000,"output_tokens":300}}'; exit 0; }
 edit=$run/edit/CLAUDE.md
 case ",$FAKE_CLAUDE_MODE," in
@@ -2542,6 +2543,23 @@ t_a_background_run_learns_pushes_installs_and_tells_the_user_once() {
   check "and the log says so" grep -q "nothing (no new messages)" <<< "$(auto_log)"
   id=$(ls "$CLAUDE_HOME/jeeves/auto/queue"); autobin queue clear "$id" >/dev/null
   check "queue clear removes the item" [ -z "$(ls "$CLAUDE_HOME/jeeves/auto/queue")" ]
+}
+
+t_a_background_run_reads_the_global_and_project_rule_files() {
+  auto_env
+  mkdir -p "$W/claude/rules/lang" "$W/proj/.claude/rules"
+  echo "Go: gofmt." > "$W/claude/rules/lang/go.md"; snap >/dev/null
+  echo "Project: npm test." > "$W/proj/.claude/rules/test.md"; echo "not a rule" > "$W/proj/.claude/rules/notes.txt"
+  head -c 70000 /dev/zero | tr '\0' 'a' > "$W/proj/.claude/rules/huge.md"
+  echo "outside" > "$W/outside.md"; ln -s "$W/outside.md" "$W/proj/.claude/rules/link.md" 2>/dev/null
+  auto_run
+  check "the brief names both rule folders, read only" bash -c 'grep -q "^- global rule files (read only): .*/global-rules/" "$1" && grep -q "^- project rule files (read only): .*/project-rules/ (a copy of " "$1"' _ "$FAKE_LOG.brief"
+  check "the child gets copies of the .md rule files, paths kept" bash -c 'grep -qx "global-rules/lang/go.md" "$1" && grep -qx "project-rules/test.md" "$1"' _ "$FAKE_LOG.rules"
+  check "but no other file, none over 64 KiB, and no link" bash -c '! grep -q "notes.txt\|huge.md\|link.md" "$1"' _ "$FAKE_LOG.rules"
+  rm -rf "$W/claude/rules" "$W/proj/.claude/rules" "$R/home/rules"; snap >/dev/null
+  echo "more chat UNIQUE-2" > /dev/null; add_turn "and another thing worth a long note to pass the size check"
+  auto_run
+  check "with none, the brief says so" bash -c 'grep -q "^- global rule files (read only): (none)" "$1" && grep -q "^- project rule files (read only): (none)" "$1"' _ "$FAKE_LOG.brief"
 }
 
 t_the_background_child_is_confined_and_gets_no_session_variables() {
@@ -3779,6 +3797,7 @@ run_test "jeeves-git only reads" t_jeeves_git_only_reads
 run_test "background updates are off until the user decides" t_background_updates_are_off_until_the_user_decides
 run_test "a background run learns, pushes, installs and tells the user once" t_a_background_run_learns_pushes_installs_and_tells_the_user_once
 run_test "the background child is confined and gets no session variables" t_the_background_child_is_confined_and_gets_no_session_variables
+run_test "a background run reads the global and project rule files" t_a_background_run_reads_the_global_and_project_rule_files
 run_test "quoted text cannot pose as the user in the extract" t_quoted_text_cannot_pose_as_the_user_in_the_extract
 run_test "an edit that removes or risks is set aside, not pushed" t_an_edit_that_removes_or_risks_is_set_aside_not_pushed
 run_test "a secret in the edit is never pushed" t_a_secret_in_the_edit_is_never_pushed

@@ -91,7 +91,10 @@ itself when you ask to change a global preference, or when a snapshot reports ne
   confirmed, mistakes and how to avoid them, setups that took work). It also reads the memories no device
   has reviewed yet (this machine's, and other devices' from their backups; up to 25 files per run), where
   lessons saved in one project often hold everywhere; a shared record (`hosts/.memory-review`) keeps a
-  memory from being reviewed twice, and memories themselves are never changed. It sorts each item into the global
+  memory from being reviewed twice, and memories themselves are never changed. It reads the whole ruleset
+  first: the global `CLAUDE.md` and `~/.claude/rules/`, and the project's `CLAUDE.md`, `.claude/rules/`,
+  subfolder `CLAUDE.md` files, `CLAUDE.local.md` (read only) and what they import, so an item revises the
+  rule where it already lives. It sorts each item into the global
   `CLAUDE.md` (holds in any repo), the project's `CLAUDE.md` (anyone working in that repo needs it; nothing
   private, since it may be public) or memory (personal or this machine only), worded as the rule it would
   become, revising an existing rule where one covers it. Claude decides without asking you about each item:
