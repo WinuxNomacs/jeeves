@@ -87,12 +87,11 @@ Tests: the suite; a test for the size check (a fake oversized file fails it); RE
   code gap: only the snapshot hooks ran `jeeves-verify`, so with background updates on, the Stop hook could
   start a run (which commits and pushes) from a changed install. Fixed (`fix/auto-verify`): the Stop hook
   runs the same check when a run is due and logs the skip; a test seen failing first.
-- Open, the user's: GitHub's private vulnerability reporting is off (`gh api
-  repos/WinuxNomacs/jeeves/private-vulnerability-reporting`: `enabled: false`, 2026-12-09); the README and
-  `SECURITY.md` point reporters at it.
+- Done, the user's: GitHub's private vulnerability reporting is on (`gh api
+  repos/WinuxNomacs/jeeves/private-vulnerability-reporting`: `enabled: true`, 2026-12-09; no CWE required); the
+  README and `SECURITY.md` point reporters at it.
 
 The user's steps, after 2.4.0 is tagged and pinned:
-- On GitHub: Settings > Security > Private vulnerability reporting: enable (a GitHub setting: the user's).
 - claude.ai/directory/manage on a paid plan (Pro, Max, Ultra; on Team or Enterprise an Owner): Plugin bundle,
   repo `WinuxNomacs/jeeves`, folder the root, track the tag `v2.4.0` (moved with each release); the Claude
   GitHub App connected to an account that can push to the repo (checked on submit).
