@@ -3,14 +3,31 @@
 ## Phases (current and upcoming)
 
 - **Up next:** (empty)
-- **Then:** 2.4.0 is released and pinned (2026-12-09); the user submits it in the Anthropic
-  portal (below, "Directory listing readiness": the user's steps)
+- **Then:** (empty). 2.4.0 is released and pinned (2026-12-09). Jeeves stays off Anthropic's directory (the
+  user's decision, 2026-12-09, after the portal's Validate: below, "Directory listing readiness", Outcome)
 - **History:** the early decisions and the phases done before the Go port are in `docs/plan-history.md`
 - **Later:** 1. Key rotation (a new key after a leaked passphrase) · 2. Follow symlinked folders under
   `~/.claude` · 3. Recover a cleanup killed after moving `main` · 4. Per-device overlay (only if a shared file
   must differ per host)
 
 ## Directory listing readiness (the user's request, 2026-12-09: "first ensure we meet the listing requirements")
+
+**Outcome (2026-12-09): not listable; Jeeves stays off the directory (the user's decision).** The portal's
+Validate on `main` at 434a765 gave 6 blocking findings, 36 that would be refused and 13 warnings:
+- For a publisher that is not a Verified organization, the validator refuses every command hook, scripts and
+  compiled programs (`scripts/`, `dist/`), and `allowed-tools` beyond Read, Grep, Glob and LS. That is all of
+  how Jeeves works. The published checklist (re-read the same day) says none of this: it allows hooks, holds
+  compiled builds for a reviewer and does not mention `allowed-tools`; the validator is the stricter source.
+- The name "jeeves" belongs to a directory connector; only its owner can publish under it (my earlier
+  check covered plugins only, not connectors). A listing would need a new name (a major version).
+- Verified status: Submissions page > Help and appeals > Request verified; a paid plan and a proven domain,
+  decided by a person at Anthropic (claude.com/docs/directory/publish.md); cost and individual eligibility
+  undocumented. Even then a Verified organization "can ship that code as a readable script instead", so the
+  Go builds may still be refused.
+- Not problems: the "secret" in `tests/auto.sh` is the scan tests' made-up `ghp_` token; no icon is a warning.
+- Options declined for now: requesting Verified status; a separate skills-only plugin under a new name (the
+  CLAUDE.md review without sync, encryption or backups). The rest of this section's work (README privacy,
+  examples, troubleshooting, SECURITY.md, file limits, quoted hook paths) stays: it serves users anyway.
 
 Checked 2026-12-09 against https://claude.com/docs/plugins/pre-submission-checklist,
 https://claude.com/docs/plugins/submit, https://claude.com/docs/directory/publish.md and the Anthropic Software
